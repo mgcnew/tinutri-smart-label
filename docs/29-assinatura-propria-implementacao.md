@@ -96,6 +96,16 @@ Feito pelo usuário com o Master local (`localhost:8081`), assinatura própria e
 - **Comprovado:** entrega real do código pelo Gmail nas duas caixas e o fluxo de dois aceites até o documento final. **Não feito:** item 6 (fatura sandbox, cobrança desligada) e item 7 (código errado, expirado, reutilizado, reenvio e link revogado). O PDF assinado não foi baixado nem lido nesta sessão; a integridade foi conferida pelo script.
 - Durante o teste foi gerado um segundo link (o primeiro deixou de valer), e ficou uma minuta de rascunho sobrando da mesma empresa, salva antes de completar os dados.
 
+### Casos de erro em sandbox (27/11/2026, parcial)
+
+Empresa fictícia "Teste erros 27-11" (CNPJ de exemplo 11.444.777/0001-61), contratação `273ab77e…`, cliente no e-mail pessoal do usuário. A contratação assinada anterior não pôde ser revogada porque a Vercel já havia preparado uma fatura sandbox para ela às 17:48 (proteção esperada: com fatura emitida, revogar fica desativado).
+
+- Pedir código sem marcar o aceite: botão desativado, nada enviado. **OK.**
+- Novo pedido em menos de 1 minuto: o servidor barra (um único código no banco), mas a tela responde "Código enviado. Confira seu e-mail…". **Corrigir a mensagem**: dizer que é preciso aguardar e que o código anterior continua valendo.
+- Código errado: recusado com "Código inválido, expirado ou indisponível". **OK.** Cinco erros levaram o contador a 5 no banco.
+- Telas: depois de pedir o código, o aceite aparece desmarcado e "Confirmar assinatura" fica desativado sem explicação; a mensagem de erro não informa as tentativas restantes.
+- Ainda não testados: código verdadeiro depois do limite de 5, reenvio invalidando o anterior, código expirado, código reutilizado e link revogado.
+
 ## Conferência posterior de integridade
 
 ```sh
