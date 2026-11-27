@@ -64,7 +64,7 @@ export function BillingPricesCard({
   };
   return (
     <section className="rounded-xl border bg-card p-4">
-      <h2 className="font-semibold">Planos e valores</h2>
+      <h2 className="card-title">Planos e valores</h2>
       <p className="mt-1 text-xs text-muted-foreground">Mensal, trimestral e anual</p>
       {editing ? (
         <form onSubmit={(e) => void save(e)} className="clients-toolbar mt-4 space-y-4">

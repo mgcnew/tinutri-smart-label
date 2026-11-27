@@ -57,7 +57,7 @@ export function OverviewPanel({
         title="Visão geral"
         description={
           client
-            ? `Indicadores de ${clientName ?? "da empresa escolhida"}. Escolha "Todas as empresas" no topo para ver a carteira inteira.`
+            ? `Indicadores de ${clientName ?? "da empresa escolhida"}.`
             : "Priorize o que precisa de atenção nas empresas e no acompanhamento profissional."
         }
         action={
@@ -83,6 +83,34 @@ export function OverviewPanel({
       ) : (
         summary && (
           <>
+            <section className="rounded-2xl border bg-card p-5">
+              <h2 className="card-title">Prioridades de validade</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Etiquetas ativas com impressão confirmada. Toque para abrir a lista correspondente.
+              </p>
+              <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
+                {[
+                  ["Vencidas", "expired", summary.expired],
+                  ["Vencem hoje", "today", summary.today],
+                  ["Próximos 3 dias", "three", summary.three],
+                  ["De 4 a 7 dias", "seven", summary.seven],
+                ].map(([name, value, total]) => (
+                  <button
+                    key={String(value)}
+                    // Cor de estado só com contagem: zero volta para o neutro.
+                    className={`master-priority rounded-xl border p-4 text-left ${Number(total) > 0 ? (value === "expired" ? "is-red" : value === "today" ? "is-orange" : "") : ""}`}
+                    onClick={() => onExpiry(value as "expired")}
+                  >
+                    <CalendarClock className="size-4" />
+                    <strong className="mt-3 block text-3xl font-semibold tabular-nums">
+                      {Number(total).toLocaleString("pt-BR")}
+                    </strong>
+                    <span className="mt-1 block text-xs">{String(name)}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+            {/* Validade primeiro; as contagens da carteira vêm logo abaixo, numa faixa de apoio. */}
             <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
               {[
                 {
@@ -112,47 +140,22 @@ export function OverviewPanel({
               ].map((item) => (
                 <button
                   key={item.label}
-                  className="master-metric rounded-2xl border bg-card p-5 text-left"
+                  className="master-metric flex min-h-16 items-center gap-3 rounded-2xl border bg-card px-4 py-3 text-left"
                   onClick={item.action}
                 >
-                  <item.icon className="size-5 text-primary" />
-                  <strong className="mt-4 block text-3xl font-semibold tabular-nums">
-                    {item.value.toLocaleString("pt-BR")}
-                  </strong>
-                  <span className="mt-2 block text-xs text-muted-foreground">{item.label}</span>
+                  <item.icon className="size-5 shrink-0 text-primary" />
+                  <span className="min-w-0">
+                    <strong className="block text-2xl font-semibold leading-tight tabular-nums">
+                      {item.value.toLocaleString("pt-BR")}
+                    </strong>
+                    <span className="block text-xs text-muted-foreground">{item.label}</span>
+                  </span>
                 </button>
               ))}
             </div>
-            <section className="rounded-2xl border bg-card p-5">
-              <h2 className="font-semibold">Prioridades de validade</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Etiquetas ativas com impressão confirmada. Toque para abrir a lista correspondente.
-              </p>
-              <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
-                {[
-                  ["Vencidas", "expired", summary.expired],
-                  ["Vencem hoje", "today", summary.today],
-                  ["Próximos 3 dias", "three", summary.three],
-                  ["De 4 a 7 dias", "seven", summary.seven],
-                ].map(([name, value, total]) => (
-                  <button
-                    key={String(value)}
-                    // Cor de estado só com contagem: zero volta para o neutro.
-                    className={`master-priority rounded-xl border p-4 text-left ${Number(total) > 0 ? (value === "expired" ? "is-red" : value === "today" ? "is-orange" : "") : ""}`}
-                    onClick={() => onExpiry(value as "expired")}
-                  >
-                    <CalendarClock className="size-4" />
-                    <strong className="mt-3 block text-2xl font-semibold">
-                      {Number(total).toLocaleString("pt-BR")}
-                    </strong>
-                    <span className="mt-1 block text-xs">{String(name)}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
             <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
               <section className="rounded-2xl border bg-card p-5">
-                <h2 className="font-semibold">Movimento do período</h2>
+                <h2 className="card-title">Movimento do período</h2>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Registros de emissão e baixas por descarte nos últimos {days} dias.
                 </p>
@@ -172,7 +175,7 @@ export function OverviewPanel({
                 </p>
               </section>
               <section className="rounded-2xl border bg-card p-5">
-                <h2 className="font-semibold">Ações de gestão</h2>
+                <h2 className="card-title">Ações de gestão</h2>
                 <div className="mt-4 grid gap-2">
                   <Button
                     variant="ghost"

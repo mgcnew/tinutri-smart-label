@@ -134,7 +134,7 @@ export function SubscriptionsPanel({
               <article key={company.id} className="rounded-2xl border bg-card p-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <h2 className="font-semibold">{company.name}</h2>
+                    <h2 className="card-title">{company.name}</h2>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {company.cnpj || "CNPJ não informado"}
                     </p>

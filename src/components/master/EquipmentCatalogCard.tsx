@@ -72,7 +72,7 @@ export function EquipmentCatalogCard({
   };
   return (
     <section className="rounded-xl border bg-card p-4">
-      <h2 className="font-semibold">Impressoras</h2>
+      <h2 className="card-title">Impressoras</h2>
       <p className="mt-1 text-xs text-muted-foreground">Comodato ou venda junto do plano</p>
       {editing ? (
         <form onSubmit={(e) => void save(e)} className="clients-toolbar mt-4 space-y-4">

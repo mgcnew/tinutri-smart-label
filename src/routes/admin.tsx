@@ -326,7 +326,8 @@ function AdminMaster() {
           </Button>
           <div className="workspace-user flex min-w-0 items-center gap-2">
             <UserAvatar userId={user.id} name={user.name} editable />
-            <div className="min-w-0">
+            {/* No celular o topo fica com o seletor de empresa; nome e papel vão só no computador. */}
+            <div className="min-w-0 max-sm:hidden">
               <p className="truncate text-xs font-medium">{user.name}</p>
               <p className="text-xs text-muted-foreground">Admin Master</p>
             </div>

@@ -72,6 +72,8 @@
   --surface-soft: #f4f7f5;
   --tint-green: #edf6f0;
   --tint-neutral: #f1f3f2;
+  /* Altura única de campo (texto, lista de escolha, data), como no DESIGN.md. */
+  --field-h: 46px;
   --ink: #1d2b24;
   --ink-soft: #63736a;
   --ink-faint: #5f6e65;
@@ -892,7 +894,7 @@ input.company-fixed:focus-visible {
 .dashboard-heading {
   padding-bottom: 4px;
 }
-.dashboard-heading > div::before {
+.dashboard-heading > div:first-child::before {
   content: "";
   display: block;
   width: 28px;
@@ -943,7 +945,7 @@ input.company-fixed:focus-visible {
   margin-bottom: 12px;
 }
 .dashboard-section-label h2 {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
 }
 /* Carteira da consultoria: uma linha por empresa, divisões finas e cor só no estado de cada uma. */
@@ -1175,9 +1177,12 @@ input.company-fixed:focus-visible {
   overflow: hidden;
   box-shadow: 0 4px 20px rgb(27 65 44 / 3%);
 }
-.dashboard-panel-heading h2 {
+/* Título de cartão (DESIGN.md "title"): o mesmo no app e na Área Master. */
+.dashboard-panel-heading h2,
+.card-title {
   font-size: 17px;
   font-weight: 600;
+  line-height: 1.35;
   letter-spacing: -0.02em;
 }
 .dashboard-panel-heading > p {
@@ -2438,7 +2443,7 @@ html[data-session] .session-landing {
   }
 }
 @media (max-width: 1023px) {
-  .dashboard-heading > div::before {
+  .dashboard-heading > div:first-child::before {
     display: none;
   }
 }
@@ -2648,4 +2653,15 @@ html {
   border-radius: 99px;
   background: var(--line-input);
   transform: translateX(-50%);
+}
+
+/* Campos com a mesma altura em todas as telas; uma altura mínima maior (login) continua valendo. */
+:is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(
+      [type="color"]
+    ),
+  .system-select-trigger,
+  .system-date-trigger
+) {
+  height: var(--field-h);
 }
