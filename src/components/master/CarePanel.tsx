@@ -1,4 +1,5 @@
 import { SystemSelect } from "@/components/ui/system-select";
+import { SystemDate } from "@/components/ui/system-date";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { format } from "date-fns";
 import { Plus, CalendarClock, ClipboardList, CheckCircle2, AlertTriangle } from "lucide-react";
@@ -430,8 +431,7 @@ export function CarePanel({
                       : "Prazo de resolução"
                 }
               >
-                <input
-                  type="date"
+                <SystemDate
                   required={form.kind !== "ocorrencia"}
                   value={form.due_on}
                   onChange={(e) => update("due_on", e.target.value)}
@@ -489,8 +489,7 @@ export function CarePanel({
             )}
             {form.kind === "visita" && (
               <Field label="Próxima visita">
-                <input
-                  type="date"
+                <SystemDate
                   min={form.due_on || undefined}
                   value={form.next_visit_on}
                   onChange={(e) => update("next_visit_on", e.target.value)}

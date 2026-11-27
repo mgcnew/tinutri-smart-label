@@ -1,4 +1,5 @@
 import { BILLING_PLANS, billingPlan, money, SUBSCRIPTION_STATUS } from "@/lib/billing";
+import { SystemDate } from "@/components/ui/system-date";
 import { useBillingPrices } from "@/lib/billing-prices";
 import { SystemSelect } from "@/components/ui/system-select";
 import {
@@ -734,8 +735,7 @@ export function ClientsPanel({
                   {master && (
                     <>
                       <FormField label="Data de adesão">
-                        <input
-                          type="date"
+                        <SystemDate
                           required={form.subscription_status === "ativa"}
                           value={form.subscription_started_on}
                           onChange={(e) => update("subscription_started_on", e.target.value)}

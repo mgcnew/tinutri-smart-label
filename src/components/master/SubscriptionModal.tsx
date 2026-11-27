@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { SystemDate } from "@/components/ui/system-date";
 import { Button } from "@/components/ui/button";
 import { SystemSelect } from "@/components/ui/system-select";
 import { supabase } from "@/integrations/supabase/client";
@@ -290,8 +291,7 @@ export function SubscriptionModal({
             </SystemSelect>
           </Field>
           <Field label="Data de adesão">
-            <input
-              type="date"
+            <SystemDate
               required={status === "ativa"}
               value={started}
               onChange={(e) => setStarted(e.target.value)}

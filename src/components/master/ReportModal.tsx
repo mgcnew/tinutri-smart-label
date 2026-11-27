@@ -1,4 +1,5 @@
 import { SystemSelect } from "@/components/ui/system-select";
+import { SystemDate } from "@/components/ui/system-date";
 import { useEffect, useRef, useState } from "react";
 import { addDays, format, startOfDay, isValid } from "date-fns";
 import { Button } from "@/components/ui/button";
@@ -220,18 +221,16 @@ export function ReportModal({
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Data inicial">
-            <input
+            <SystemDate
               disabled={busy}
-              type="date"
               required
               value={start}
               onChange={(e) => setStart(e.target.value)}
             />
           </Field>
           <Field label="Data final">
-            <input
+            <SystemDate
               disabled={busy}
-              type="date"
               required
               value={end}
               min={start}

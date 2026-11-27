@@ -1,4 +1,5 @@
 import { cloneElement, useCallback, useId, useState, type ReactElement } from "react";
+import { SystemDate } from "@/components/ui/system-date";
 import { addDays, format, isValid, startOfDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Clock3, Copy, Download, FileText, Printer, Search } from "lucide-react";
@@ -224,11 +225,7 @@ export function HistoryPanel({
           />
         </Field>
         <Field label="Data">
-          <input
-            type="date"
-            value={dateQuery}
-            onChange={(event) => setDateQuery(event.target.value)}
-          />
+          <SystemDate value={dateQuery} onChange={(event) => setDateQuery(event.target.value)} />
         </Field>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">

@@ -1,4 +1,5 @@
 import { LabelWorkspaceNav } from "@/components/LabelWorkspaceNav";
+import { SystemDate } from "@/components/ui/system-date";
 import { FixedCompany } from "@/components/FixedCompany";
 import { ALL_COMPANIES, CompanyPicker } from "@/components/CompanyPicker";
 import { focusScope, loadCompanyFocus, saveCompanyFocus } from "@/lib/company-focus";
@@ -1773,8 +1774,8 @@ export function Workspace() {
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <EmitField label="Data de manipulação/abertura">
-                        <input
-                          type="date"
+                        <SystemDate
+                          required
                           value={openedOn}
                           onChange={(e) => setOpenedOn(e.target.value)}
                         />
@@ -1919,8 +1920,8 @@ export function Workspace() {
                           </EmitField>
                         </div>
                         <EmitField label="Aberto em">
-                          <input
-                            type="date"
+                          <SystemDate
+                            required
                             value={labelDraft.opened}
                             onChange={(e) =>
                               setLabelDraft({ ...labelDraft, opened: e.target.value })
@@ -1928,8 +1929,8 @@ export function Workspace() {
                           />
                         </EmitField>
                         <EmitField label="Validade">
-                          <input
-                            type="date"
+                          <SystemDate
+                            required
                             value={labelDraft.expires}
                             onChange={(e) =>
                               setLabelDraft({ ...labelDraft, expires: e.target.value })

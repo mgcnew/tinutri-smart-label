@@ -1,4 +1,5 @@
 import { SystemSelect } from "@/components/ui/system-select";
+import { SystemDate } from "@/components/ui/system-date";
 import { useCallback, useEffect, useState } from "react";
 import { format, startOfDay, addDays } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -80,7 +81,7 @@ export function ActivitiesPanel({
           </SystemSelect>
         </Field>
         <Field label="Data">
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <SystemDate value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
       </div>
       {list.loading || list.error ? (

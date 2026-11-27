@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { SystemDate } from "@/components/ui/system-date";
 import { FileText, Printer, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SystemSelect } from "@/components/ui/system-select";
@@ -331,16 +332,14 @@ export function ContractEditor({
                     </label>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <Field label="Início da vigência">
-                        <input
-                          type="date"
+                        <SystemDate
                           disabled={terms.startOnActivation}
                           value={terms.startsOn}
                           onChange={(e) => setTerms({ ...terms, startsOn: e.target.value })}
                         />
                       </Field>
                       <Field label="Primeiro vencimento">
-                        <input
-                          type="date"
+                        <SystemDate
                           disabled={terms.startOnActivation}
                           value={terms.firstDueOn}
                           onChange={(e) => setTerms({ ...terms, firstDueOn: e.target.value })}
