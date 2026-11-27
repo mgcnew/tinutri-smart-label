@@ -85,6 +85,17 @@ Após alterar variáveis na Vercel, realizar novo deployment. Sem SMTP/chaves co
 6. Se checkout sandbox estiver habilitado, preparar a fatura e pagar em sandbox; conferir o retorno Asaas. Confirmar ausência de convite/ativação real.
 7. Testar código errado, expirado, reutilizado, reenvio e link revogado. Falha de armazenamento após os aceites deve ser retomada pelo Master em **Finalizar documento**, sem repetir assinaturas.
 
+### Teste real em sandbox (27/11/2026)
+
+Feito pelo usuário com o Master local (`localhost:8081`), assinatura própria em sandbox e cobrança desligada (`CONTRACT_PAYMENT_PROVIDER=disabled`). Empresa fictícia "Teste assinatura 27-11" (razão social "Teste Assinatura LTDA", CNPJ de exemplo 11.222.333/0001-81), plano mensal de R$ 59,90, Pix, início após assinatura e pagamento. Contratação `54a0954d-c6b5-4b8a-aa39-c7357f456bb0`.
+
+- Cliente (e-mail pessoal do usuário): código pedido às 17:43:58, e-mail enviado pelo Gmail às 17:44:00 na primeira tentativa, aceite às 17:44:21, sem tentativa errada.
+- TiNutri (`tinutri50@gmail.com`): código pedido às 17:47:28, aceite às 17:47:52, sem tentativa errada.
+- Manifesto `tinutri-email-otp`, ambiente `sandbox`, PDF original e final com SHA-256 gravados. `npm run signature:evidence:verify` aprovou método, manifesto, documento, PDF original, PDF final e os dois aceites.
+- A página do cliente passou a mostrar "Contrato assinado", "Baixar PDF assinado" e "Pagamento indisponível". Nenhum job de ativação, convite ou usuário foi criado.
+- **Comprovado:** entrega real do código pelo Gmail nas duas caixas e o fluxo de dois aceites até o documento final. **Não feito:** item 6 (fatura sandbox, cobrança desligada) e item 7 (código errado, expirado, reutilizado, reenvio e link revogado). O PDF assinado não foi baixado nem lido nesta sessão; a integridade foi conferida pelo script.
+- Durante o teste foi gerado um segundo link (o primeiro deixou de valer), e ficou uma minuta de rascunho sobrando da mesma empresa, salva antes de completar os dados.
+
 ## Conferência posterior de integridade
 
 ```sh
