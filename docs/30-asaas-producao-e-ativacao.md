@@ -25,6 +25,8 @@ Atualizado em **26/10/2026**. Implementação local da Fase 2: cobrança Asaas d
 
 1. ~~Aplicar o SQL 29 e conferir.~~ Feito em 26/10/2026.
 2. Conta Asaas de produção aprovada; gerar a chave e configurar o webhook de produção com token próprio e os mesmos eventos do sandbox, envio sequencial.
+   - **27/11/2026:** chave de produção na `.env` local; `npm run asaas:check -- --production` aprovou. Conta TINUTRI SOLUCOES EM CONSULTORIA DE ALIMENTOS LTDA, pessoa jurídica, com cadastro, conta bancária, documentos e situação geral `APPROVED`. Token do webhook de produção gerado e gravado na `.env` (`ASAAS_PRODUCTION_WEBHOOK_TOKEN`, 48 caracteres, sem exibição).
+   - `npm run asaas:webhook -- --production` passou a cadastrar o webhook de produção (nome "TiNutri — contratação produção", mesma URL e eventos do sandbox, registro em `integration-state.local/asaas-webhook-production.json`). A prévia de 27/11/2026 indicou **criar** (nenhum webhook na conta). O `--apply` ainda não foi executado: fazer depois de a Vercel ter o token de produção (etapa 3), para o endpoint reconhecer as notificações.
 3. Na Vercel: `ASAAS_PRODUCTION_API_KEY`, `ASAAS_PRODUCTION_WEBHOOK_TOKEN`, `ASAAS_PRODUCTION_ENABLED=true`, `CONTRACT_SIGNATURE_ENVIRONMENT=production`, `OWN_SIGNATURE_PRODUCTION_ENABLED=true`, mantendo `CONTRACT_ACTIVATION_ENABLED=false`. Novo deploy.
 4. Contratação real de homologação (empresa e valor da TiNutri): assinar, pagar e conferir confirmação + job `pending`, sem convite.
 5. Ligar `CONTRACT_ACTIVATION_ENABLED=true`, usar **Retomar ativação** e conferir convite, senha, papel `admin_cliente` e empresa ativa. Depois testar estorno real.

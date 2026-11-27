@@ -38,6 +38,13 @@ test("configuração usa eventos financeiros necessários e token separado", () 
   assert.equal(draft.events.includes("PAYMENT_RECEIVED"), true);
   assert.equal(draft.events.includes("PAYMENT_DELETED"), true);
 });
+test("webhook de produção tem nome próprio e o mesmo conjunto de eventos", () => {
+  const production = asaasWebhookDraft(input, "production");
+  assert.equal(production.name, "TiNutri — contratação produção");
+  assert.notEqual(production.name, draft.name);
+  assert.deepEqual(production.events, draft.events);
+  assert.equal(production.sendType, "SEQUENTIALLY");
+});
 for (const url of [
   "http://example.com/api/webhooks/asaas",
   "https://localhost/api/webhooks/asaas",

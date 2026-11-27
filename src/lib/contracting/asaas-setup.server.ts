@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isIP } from "node:net";
-import { asaasRequest, asaasWallet } from "./asaas.server.ts";
+import { asaasRequest, asaasWallet, type AsaasEnvironment } from "./asaas.server.ts";
 
 export const ASAAS_CONTRACT_EVENTS = [
   "PAYMENT_CONFIRMED",
@@ -13,7 +13,10 @@ export const ASAAS_CONTRACT_EVENTS = [
   "PAYMENT_AWAITING_CHARGEBACK_REVERSAL",
   "PAYMENT_DELETED",
 ] as const;
-export function asaasWebhookDraft(input: { url: string; email: string; token: string }) {
+export function asaasWebhookDraft(
+  input: { url: string; email: string; token: string },
+  environment: AsaasEnvironment = "sandbox",
+) {
   const parsed = z
     .object({
       url: z.string().url(),
@@ -38,7 +41,8 @@ export function asaasWebhookDraft(input: { url: string; email: string; token: st
   )
     throw new Error("Informe a URL pública HTTPS exata de /api/webhooks/asaas e um token próprio.");
   return {
-    name: "TiNutri — contratação sandbox",
+    // O nome identifica o ambiente na conta; o token recebido é o que decide o ambiente no servidor.
+    name: `TiNutri — contratação ${environment === "production" ? "produção" : "sandbox"}`,
     url: url.href,
     email: parsed.email,
     enabled: true,
@@ -61,16 +65,17 @@ export async function setupAsaasWebhook(
   input: { url: string; email: string; token: string },
   saved: { account: string; id: string; url: string } | null,
   apply = false,
+  environment: AsaasEnvironment = "sandbox",
 ) {
-  const draft = asaasWebhookDraft(input);
-  const account = await asaasWallet();
+  const draft = asaasWebhookDraft(input, environment);
+  const account = await asaasWallet(environment);
   if (saved && (saved.account !== account || saved.url !== draft.url))
     throw new Error(
       "A conta ou URL difere do registro local. Revise antes de alterar o webhook existente.",
     );
   const list = z
     .object({ data: z.array(remoteWebhook), hasMore: z.boolean() })
-    .parse(await asaasRequest("/webhooks?limit=100"));
+    .parse(await asaasRequest("/webhooks?limit=100", "GET", undefined, environment));
   if (list.hasMore) throw new Error("Revise a paginação dos webhooks antes de continuar.");
   const own = list.data.filter((item) => item.name === draft.name || item.url === draft.url);
   if (own.length > 1)
@@ -108,6 +113,7 @@ export async function setupAsaasWebhook(
       current ? `/webhooks/${encodeURIComponent(current.id)}` : "/webhooks",
       current ? "PUT" : "POST",
       draft,
+      environment,
     ),
   );
   if (

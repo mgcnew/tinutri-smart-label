@@ -5,8 +5,14 @@ try {
 } catch {
   /* Segredos podem vir da hospedagem. */
 }
+// Uso: npm run asaas:webhook [-- --production] [-- --apply]. Sem --apply, só consulta e mostra a prévia.
 const { setupAsaasWebhook } = await import("../src/lib/contracting/asaas-setup.server.ts");
-const destination = new URL("../integration-state.local/asaas-webhook.json", import.meta.url);
+const environment = process.argv.includes("--production") ? "production" : "sandbox";
+const label = environment === "production" ? "produção" : "sandbox";
+const destination = new URL(
+  `../integration-state.local/asaas-webhook${environment === "production" ? "-production" : ""}.json`,
+  import.meta.url,
+);
 let saved = null;
 try {
   saved = JSON.parse(await readFile(destination, "utf8"));
@@ -19,10 +25,14 @@ try {
     {
       url: process.env.ASAAS_WEBHOOK_URL || "",
       email: process.env.ASAAS_WEBHOOK_EMAIL || "",
-      token: process.env.ASAAS_WEBHOOK_TOKEN || "",
+      token:
+        (environment === "production"
+          ? process.env.ASAAS_PRODUCTION_WEBHOOK_TOKEN
+          : process.env.ASAAS_WEBHOOK_TOKEN) || "",
     },
     saved,
     process.argv.includes("--apply"),
+    environment,
   );
   if (result.state === "configured") {
     await mkdir(new URL("../integration-state.local/", import.meta.url), { recursive: true });
@@ -40,17 +50,17 @@ try {
       ) + "\n",
     );
     console.log(
-      "Webhook sandbox configurado. Identificador preservado localmente; nenhum segredo exibido.",
+      `Webhook ${label} configurado. Identificador preservado localmente; nenhum segredo exibido.`,
     );
   } else {
     console.log(
-      `Prévia: ${result.action === "create" ? "criar" : "atualizar"} webhook sandbox. Nenhuma configuração alterada. Use --apply depois de revisar a URL e o e-mail no .env.`,
+      `Prévia: ${result.action === "create" ? "criar" : "atualizar"} webhook ${label}. Nenhuma configuração alterada. Use --apply depois de revisar a URL e o e-mail no .env.`,
     );
   }
 } catch (error) {
   console.error(
     error.name === "ZodError"
-      ? "Preencha ASAAS_WEBHOOK_URL, ASAAS_WEBHOOK_EMAIL e ASAAS_WEBHOOK_TOKEN com valores válidos."
+      ? `Preencha ASAAS_WEBHOOK_URL, ASAAS_WEBHOOK_EMAIL e ${environment === "production" ? "ASAAS_PRODUCTION_WEBHOOK_TOKEN" : "ASAAS_WEBHOOK_TOKEN"} com valores válidos.`
       : error.message,
   );
   console.error(
