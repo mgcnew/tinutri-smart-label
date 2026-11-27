@@ -1,6 +1,6 @@
 import { ContractOfferModal } from "./ContractOfferModal";
 import { ContractEditor } from "./ContractEditor";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Download, FileText, Plus, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SystemSelect } from "@/components/ui/system-select";
@@ -21,12 +21,17 @@ import { RemoteSelect } from "./RemoteSelect";
 import { PaymentNotifications } from "./PaymentNotifications";
 export function ContractsPanel({
   initialClient = "",
+  onClientChange,
   revision,
 }: {
   initialClient?: string;
+  /** Empresa em foco no topo: o filtro de empresa desta tela passa a trocá-la. */
+  onClientChange?: (id: string) => void;
   revision: number;
 }) {
-  const [client, setClient] = useState(initialClient);
+  const [client, setLocalClient] = useState(initialClient);
+  const setClient = (id: string) => (onClientChange ?? setLocalClient)(id);
+  useEffect(() => setLocalClient(initialClient), [initialClient]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [editing, setEditing] = useState<ServiceContract | null | undefined>(undefined);

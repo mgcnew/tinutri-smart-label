@@ -36,6 +36,8 @@ import type { Company } from "@/lib/management";
 import type { RecentAction } from "@/lib/dashboard";
 import logo from "@/assets/tinutri-mark.webp";
 import { UserAvatar } from "@/components/UserAvatar";
+import { CompanyPicker } from "@/components/CompanyPicker";
+import { loadCompanyFocus, saveCompanyFocus } from "@/lib/company-focus";
 export const Route = createFileRoute("/admin")({
   validateSearch: masterSearch,
   head: () => ({ meta: [{ title: "Área Master · TiNutri Smart Label®" }] }),
@@ -63,7 +65,9 @@ function AdminMaster() {
   const [drawer, setDrawer] = useState(false);
   const [report, setReport] = useState(false);
   const [company, setCompany] = useState<Company | null>(null);
-  const [context, setContext] = useState("");
+  // Empresa em foco no topo, a mesma do app; vazio = todas.
+  const [context, setContextState] = useState("");
+  const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
   const [companyFilter, setCompanyFilter] = useState<
     "all" | "ativa" | "sem_responsavel" | "suspensa"
   >("all");
@@ -137,6 +141,32 @@ function AdminMaster() {
       clearTimeout(timeout);
     };
   }, [retry]);
+  useEffect(() => {
+    if (gate !== "authorized") return;
+    let alive = true;
+    void supabase
+      .from("clients")
+      .select("id,name")
+      .order("name")
+      .order("id")
+      .then(({ data }) => {
+        if (!alive || !data) return;
+        setCompanies(data);
+        const saved = loadCompanyFocus(user.id);
+        if (saved && data.some((item) => item.id === saved))
+          setContextState((current) => current || saved);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [gate, user.id]);
+  const setContext = useCallback(
+    (id: string) => {
+      setContextState(id);
+      saveCompanyFocus(user.id, id);
+    },
+    [user.id],
+  );
   const changed = useCallback(() => setRevision((value) => value + 1), []);
   const focusHandled = useCallback(() => setFocusedCompany(null), []);
   const activity = useCallback(
@@ -174,7 +204,6 @@ function AdminMaster() {
   };
   const navigate = (id: Section) => {
     setTab(id);
-    setContext("");
     setDrawer(false);
     setFocusedCare(null);
     setFocusedUser(null);
@@ -276,7 +305,10 @@ function AdminMaster() {
             </Sheet>
           </div>
           <img src={logo} alt="TiNutri" width={36} height={36} className="size-9 rounded-lg" />
-          <span className="text-sm font-semibold">Área Master</span>
+          <span className="text-sm font-semibold max-sm:hidden">Área Master</span>
+          {companies.length > 1 && (
+            <CompanyPicker companies={companies} value={context} onChange={setContext} />
+          )}
           <div className="workspace-user ml-auto flex min-w-0 items-center gap-2">
             <UserAvatar userId={user.id} name={user.name} editable />
             <div className="min-w-0">
@@ -320,7 +352,6 @@ function AdminMaster() {
               }}
               onCare={(filter) => {
                 setCareFilter(filter);
-                setContext("");
                 setTab("acompanhamento");
               }}
               onUsers={() => navigate("usuarios")}
@@ -460,13 +491,17 @@ function AdminMaster() {
             </section>
           )}
           {tab === "contratos" && (
-            <ContractsPanel key={context} initialClient={context} revision={revision} />
+            <ContractsPanel
+              initialClient={context}
+              onClientChange={setContext}
+              revision={revision}
+            />
           )}
           {tab === "usuarios" && (
             <UsersPanel
               focusedId={focusedUser}
-              key={context}
               initialClient={context}
+              onClientChange={setContext}
               revision={revision}
               onChanged={changed}
               onActivity={activity}
@@ -482,8 +517,8 @@ function AdminMaster() {
           )}{" "}
           {tab === "acompanhamento" && (
             <CarePanel
-              key={context}
               initialClient={context}
+              onClientChange={setContext}
               initialFilter={careFilter}
               scope={null}
               revision={revision}
@@ -492,8 +527,8 @@ function AdminMaster() {
           )}{" "}
           {tab === "atividades" && (
             <ActivitiesPanel
-              key={context}
               initialClient={context}
+              onClientChange={setContext}
               revision={revision}
               onAction={setAudit}
             />

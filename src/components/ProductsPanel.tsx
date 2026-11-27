@@ -63,6 +63,8 @@ type Props = {
   refresh: () => Promise<void>;
   focusedId: string | null;
   initialClient?: string;
+  /** Seletor de empresa no topo: o filtro desta tela passa a trocá-lo. */
+  onClientChange?: (id: string) => void;
   recordActivity: (
     action: string,
     clientId: string,
@@ -95,14 +97,17 @@ export function ProductsPanel({
   recordActivity,
   focusedId,
   initialClient = "",
+  onClientChange,
 }: Props) {
   const [form, setForm] = useState(EMPTY);
   const [editingRecord, setEditingRecord] = useState<Product | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [clientFilter, setClientFilter] = useState(initialClient);
-  useEffect(() => setClientFilter(initialClient), [initialClient]);
+  const [clientFilter, setLocalClientFilter] = useState(initialClient);
+  useEffect(() => setLocalClientFilter(initialClient), [initialClient]);
+  // Com o seletor do topo, filtrar por empresa aqui troca a empresa em foco de todas as telas.
+  const setClientFilter = (id: string) => (onClientChange ?? setLocalClientFilter)(id);
   const [saving, setSaving] = useState(false);
   const [inactivatingId, setInactivatingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -142,7 +147,8 @@ export function ProductsPanel({
     revision,
   );
   const filtered = listing.rows;
-  const hasFilters = Boolean(search.trim() || clientFilter);
+  // Empresa única (fixa ou em foco no topo) não conta como filtro: "limpar" não a desfaz.
+  const hasFilters = Boolean(search.trim() || (clients.length > 1 && clientFilter));
   const [categories, setCategories] = useState<string[]>([]);
   const [categoriesError, setCategoriesError] = useState(false);
   const categoryTerm = useDebouncedValue(form.category.trim());
@@ -376,18 +382,20 @@ export function ProductsPanel({
             placeholder="Pesquisar produto ou categoria"
           />
         </div>
-        <SystemSelect
-          aria-label="Filtrar produtos por empresa"
-          value={clientFilter}
-          onChange={(event) => setClientFilter(event.target.value)}
-        >
-          <option value="">Todas as empresas</option>
-          {clients.map((client) => (
-            <option key={client.id} value={client.id}>
-              {client.name}
-            </option>
-          ))}
-        </SystemSelect>
+        {clients.length > 1 && (
+          <SystemSelect
+            aria-label="Filtrar produtos por empresa"
+            value={clientFilter}
+            onChange={(event) => setClientFilter(event.target.value)}
+          >
+            <option value="">Todas as empresas</option>
+            {clients.map((client) => (
+              <option key={client.id} value={client.id}>
+                {client.name}
+              </option>
+            ))}
+          </SystemSelect>
+        )}
       </div>
       {notice && (
         <div role="status" className="clients-notice flex items-center gap-2">

@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "test:lists": "node --experimental-strip-types --test tests/list-query.test.ts",
+    "test:company": "node --experimental-strip-types --test tests/company-focus.test.ts",
     "test:zpl": "node --experimental-strip-types --test tests/zpl.test.ts tests/agent.test.ts",
     "test:shelf": "node --experimental-strip-types --test tests/shelf-life.test.ts",
     "test:settlement": "node --experimental-strip-types --test tests/settlement.test.ts",

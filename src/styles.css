@@ -706,6 +706,26 @@ input.company-fixed:focus-visible {
 .workspace-user {
   max-width: 38%;
 }
+/* Empresa em foco: ocupa o meio do topo; no celular a marca fica só com o símbolo. */
+.company-picker {
+  flex: 1 1 auto;
+  max-width: 360px;
+  margin-left: 8px;
+}
+.workspace-topbar .company-picker input[role="combobox"] {
+  height: 40px;
+  min-height: 40px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+@media (max-width: 639px) {
+  .company-picker {
+    margin-left: 0;
+  }
+  .brand-compact > div {
+    display: none;
+  }
+}
 .workspace-layout {
   min-height: calc(100svh - 64px);
 }

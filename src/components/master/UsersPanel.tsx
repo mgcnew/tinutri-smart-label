@@ -27,12 +27,15 @@ const PERMISSIONS: Record<string, string> = {
 export function UsersPanel({
   revision,
   initialClient = "",
+  onClientChange,
   focusedId = null,
   onChanged,
   onActivity,
 }: {
   revision: number;
   initialClient?: string;
+  /** Empresa em foco no topo: o filtro de empresa desta tela passa a trocá-la. */
+  onClientChange?: (id: string) => void;
   focusedId?: string | null;
   onChanged: () => void;
   onActivity: (
@@ -47,7 +50,9 @@ export function UsersPanel({
 }) {
   const [search, setSearch] = useState("");
   const [role, setRole] = useState("");
-  const [client, setClient] = useState(initialClient);
+  const [client, setLocalClient] = useState(initialClient);
+  const setClient = (id: string) => (onClientChange ?? setLocalClient)(id);
+  useEffect(() => setLocalClient(initialClient), [initialClient]);
   const term = useDebouncedValue(search);
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<MasterUser | null>(null);

@@ -1,5 +1,7 @@
 import { LabelWorkspaceNav } from "@/components/LabelWorkspaceNav";
 import { FixedCompany } from "@/components/FixedCompany";
+import { ALL_COMPANIES, CompanyPicker } from "@/components/CompanyPicker";
+import { focusScope, loadCompanyFocus, saveCompanyFocus } from "@/lib/company-focus";
 import { SystemSelect } from "@/components/ui/system-select";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { addDays, format, isValid } from "date-fns";
@@ -227,7 +229,6 @@ export function Workspace() {
   const entry = routeApi.useSearch();
   const entryKey = JSON.stringify(entry);
   const appliedEntry = useRef("");
-  const [entryCompany, setEntryCompany] = useState("");
   const [entryError, setEntryError] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
   const [userName, setUserName] = useState<string>("");
@@ -248,7 +249,10 @@ export function Workspace() {
   );
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
   const [overviewRevision, setOverviewRevision] = useState(0);
-  const [dashboardClient, setDashboardClient] = useState("");
+  // Empresa em foco no topo; vazio = todas as empresas acessíveis.
+  const [company, setCompany] = useState("");
+  // Troca de empresa feita por link, QR ou atalho: avisada, com volta para a anterior.
+  const [companySwitch, setCompanySwitch] = useState<{ previous: string } | null>(null);
   const [validityWindow, setValidityWindow] = useState<ExpiryWindow>("all");
   const [detailLabelId, setDetailLabelId] = useState<string | null>(null);
   const [detailAction, setDetailAction] = useState<RecentAction | null>(null);
@@ -264,14 +268,7 @@ export function Workspace() {
         : profileClientId
           ? [profileClientId]
           : [];
-  const overviewScope =
-    dashboardClient && (accessScope === null || accessScope.includes(dashboardClient))
-      ? [dashboardClient]
-      : accessScope;
-  const historyScope =
-    entryCompany && (accessScope === null || accessScope.includes(entryCompany))
-      ? [entryCompany]
-      : accessScope;
+  const overviewScope = focusScope(company, accessScope);
   const overview = useOperationalOverview(
     Boolean(userId && role && !loading && tab === "dashboard"),
     overviewScope,
@@ -317,7 +314,7 @@ export function Workspace() {
   }, []);
   const { counts: alertCounts } = useAlerts(
     Boolean(userId && role && !loading),
-    accessScope,
+    overviewScope,
     overviewRevision,
     alertDays,
   );
@@ -544,6 +541,10 @@ export function Workspace() {
           const target = visible.find((c) => c.public_code === pendingCode);
           if (target) {
             setSelectedClient(target.id);
+            if (!allowedClientIds || allowedClientIds.length > 1) {
+              setCompany(target.id);
+              saveCompanyFocus(id, target.id);
+            }
             setTab("emit");
             setMessage(`Ambiente de ${target.name} aberto.`);
           } else setMessage("Você não tem acesso ao estabelecimento deste QR Code.");
@@ -622,6 +623,22 @@ export function Workspace() {
     if (singleCompany && selectedClient !== singleCompany.id) selectClient(singleCompany.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- selectClient é recriado a cada render
   }, [singleCompany?.id]);
+  // Seletor do topo só para quem tem mais de uma empresa; a última escolha volta ao reabrir.
+  const showCompanyPicker = !singleCompany && activeClients.length > 1;
+  const companyRestored = useRef(false);
+  useEffect(() => {
+    if (loading || !userId || companyRestored.current) return;
+    companyRestored.current = true;
+    const saved = loadCompanyFocus(userId);
+    if (saved && activeClients.some((item) => item.id === saved))
+      setCompany((current) => current || saved);
+  }, [loading, userId, activeClients]);
+  // A emissão acompanha a empresa em foco; com "Todas", a própria tela pede a empresa.
+  useEffect(() => {
+    if (company && company !== selectedClient && activeClients.some((item) => item.id === company))
+      selectClient(company);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- selectClient é recriado a cada render
+  }, [company, activeClients]);
   const visibleCollaborators = collaborators.filter((item) => item.client_id === selectedClient);
   // Responsável pré-selecionado: o próprio usuário, se for colaborador; senão o último escolhido nesta empresa.
   useEffect(() => {
@@ -717,10 +734,12 @@ export function Workspace() {
     setTab(requested.painel);
     setValidityWindow(requested.janela ?? "all");
     setFocusedEntityId(requested.registro ?? null);
-    setEntryCompany(requested.empresa ?? "");
-    setDashboardClient(requested.empresa ?? "");
     if (requested.empresa) {
       const companyId = requested.empresa;
+      const previous = company || loadCompanyFocus(userId);
+      if (previous !== companyId) setCompanySwitch({ previous });
+      setCompany(companyId);
+      saveCompanyFocus(userId, companyId);
       void supabase
         .from("clients")
         .select("id,name,active,status,public_code")
@@ -736,6 +755,7 @@ export function Workspace() {
           );
         });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a empresa atual só serve para o aviso de troca
   }, [loading, role, userId, entryKey, carteira, profileClientId, permissions]);
 
   if (loading)
@@ -846,6 +866,21 @@ export function Workspace() {
       </main>
     );
 
+  /** Escolha feita pela própria pessoa no topo ou num filtro de empresa: vale para todas as telas. */
+  const chooseCompany = (id: string) => {
+    setCompany(id);
+    setCompanySwitch(null);
+    saveCompanyFocus(userId, id);
+  };
+  /** Troca feita por um atalho (carteira, duplicar etiqueta): avisada, com volta para a anterior. */
+  const switchCompany = (id: string) => {
+    if (!showCompanyPicker || id === company) return;
+    setCompanySwitch({ previous: company });
+    setCompany(id);
+    saveCompanyFocus(userId, id);
+  };
+  const companyName = (id: string) =>
+    id ? (clients.find((item) => item.id === id)?.name ?? "Carregando…") : ALL_COMPANIES;
   /** Trocar a empresa invalida produto, responsável e rascunho da etiqueta, em qualquer tela que a escolha. */
   const selectClient = (id: string) => {
     setSelectedClient(id);
@@ -1411,6 +1446,7 @@ export function Workspace() {
   };
 
   const duplicateLabel = (record: LabelRecord) => {
+    if (company) switchCompany(record.client_id);
     setSelectedClient(record.client_id);
     setSelectedProduct(record.product_id ?? "");
     setSelectedResponsible(record.responsible_id ?? "");
@@ -1516,13 +1552,18 @@ export function Workspace() {
               </SheetContent>
             </Sheet>
           </div>
-          <Brand />
+          <Brand compact={showCompanyPicker} />
+          {showCompanyPicker && (
+            <CompanyPicker companies={activeClients} value={company} onChange={chooseCompany} />
+          )}
           <UserStrip
             userId={userId}
             userName={userName}
             role={role}
             clientName={
-              clients.find((c) => c.id === (profileClientId ?? selectedClient))?.name ?? null
+              showCompanyPicker
+                ? null
+                : (clients.find((c) => c.id === (profileClientId ?? selectedClient))?.name ?? null)
             }
           />
         </div>
@@ -1563,24 +1604,32 @@ export function Workspace() {
               {entryError}
             </p>
           )}
-          {entryCompany && (
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3 text-sm">
+          {companySwitch && company && (
+            <div
+              role="status"
+              className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3 text-sm"
+            >
               <span>
-                Empresa selecionada:{" "}
-                <strong>
-                  {clients.find((item) => item.id === entryCompany)?.name ?? "Carregando…"}
-                </strong>
+                Empresa trocada para <strong>{companyName(company)}</strong>. Todas as telas mostram
+                só esta empresa.
               </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setEntryCompany("");
-                  setDashboardClient("");
-                }}
-              >
-                Limpar seleção
-              </Button>
+              <span className="flex gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => chooseCompany(companySwitch.previous)}
+                >
+                  Voltar para {companyName(companySwitch.previous)}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Fechar aviso"
+                  onClick={() => setCompanySwitch(null)}
+                >
+                  <X />
+                </Button>
+              </span>
             </div>
           )}
           {activityWarning && (
@@ -1606,8 +1655,7 @@ export function Workspace() {
               clients={clients}
               userName={userName}
               canViewHistory={permissions.ver_historico}
-              clientId={dashboardClient}
-              onClientChange={setDashboardClient}
+              clientId={company}
               onNavigate={navigateTab}
               onWindow={(window) => {
                 setValidityWindow(window);
@@ -1642,9 +1690,16 @@ export function Workspace() {
                       <h2>Dados da etiqueta</h2>
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
-                      <EmitField label="Cliente">
-                        {singleCompany ? (
-                          <FixedCompany name={singleCompany.name} />
+                      <EmitField
+                        label="Cliente"
+                        hint={
+                          showCompanyPicker && company
+                            ? "Definida no topo. Troque lá para emitir em outra empresa."
+                            : undefined
+                        }
+                      >
+                        {singleCompany || (showCompanyPicker && company) ? (
+                          <FixedCompany name={singleCompany?.name ?? companyName(company)} />
                         ) : (
                           <SystemSelect
                             value={selectedClient}
@@ -1982,8 +2037,18 @@ export function Workspace() {
                   <div className="emit-preview-card rounded-2xl border bg-card p-5">
                     <h2 className="text-sm font-semibold">Pré-visualização</h2>
                     <p className="mt-1 mb-4 text-xs text-muted-foreground">
-                      {printerSettings.size.replace("x", " × ")} mm · Atualizada conforme o
-                      preenchimento
+                      {client ? (
+                        <>
+                          Para{" "}
+                          <strong className="font-semibold text-foreground">{client.name}</strong> ·{" "}
+                          {printerSettings.size.replace("x", " × ")} mm
+                        </>
+                      ) : (
+                        <>
+                          {printerSettings.size.replace("x", " × ")} mm · Atualizada conforme o
+                          preenchimento
+                        </>
+                      )}
                     </p>
                     <div className="emit-paper flex justify-center rounded-xl bg-muted/40 py-5">
                       <LabelPreview
@@ -2098,7 +2163,11 @@ export function Workspace() {
                 onAlertDaysChange={updateAlertDays}
                 printerSettings={printerSettings}
                 onPrinterChange={updateSettings}
-                clients={activeClients}
+                clients={
+                  showCompanyPicker && company
+                    ? activeClients.filter((item) => item.id === company)
+                    : activeClients
+                }
                 clientId={selectedClient}
                 onClientChange={selectClient}
                 canManagePrinters={permissions.gerir_impressoras}
@@ -2121,28 +2190,29 @@ export function Workspace() {
             )}
             {tab === "products" && (
               <ProductsPanel
-                clients={clients}
-                scope={
-                  role === "admin_master"
-                    ? null
-                    : role === "nutricionista"
-                      ? carteira
-                      : profileClientId
-                        ? [profileClientId]
-                        : []
+                clients={
+                  overviewScope
+                    ? clients.filter((item) => overviewScope.includes(item.id))
+                    : clients
                 }
+                scope={overviewScope}
                 revision={overviewRevision}
                 refresh={refresh}
                 recordActivity={recordActivity}
                 focusedId={focusedEntityId}
-                initialClient={entryCompany}
+                initialClient={company}
+                onClientChange={showCompanyPicker ? chooseCompany : undefined}
               />
             )}
             {tab === "team" && (
               <TeamPanel
-                scope={accessScope}
+                scope={overviewScope}
                 clients={clients}
-                collaborators={collaborators}
+                collaborators={
+                  overviewScope
+                    ? collaborators.filter((item) => overviewScope.includes(item.client_id))
+                    : collaborators
+                }
                 refresh={refresh}
                 recordActivity={recordActivity}
                 focusedId={focusedEntityId}
@@ -2151,7 +2221,7 @@ export function Workspace() {
             {tab === "carteira" && (role === "admin_master" || role === "nutricionista") && (
               <PortfolioPanel
                 onOpenValidities={(id) => {
-                  setDashboardClient(id);
+                  switchCompany(id);
                   setValidityWindow("all");
                   setTab("validades");
                 }}
@@ -2175,8 +2245,7 @@ export function Workspace() {
                 clientName={
                   clients.find(
                     (item) =>
-                      item.id ===
-                      (overviewScope?.length === 1 ? overviewScope[0] : dashboardClient),
+                      item.id === (overviewScope?.length === 1 ? overviewScope[0] : company),
                   )?.name ?? "Todas as empresas acessíveis"
                 }
                 onOpenLabel={(id) => {
@@ -2187,19 +2256,21 @@ export function Workspace() {
             )}
             {tab === "acompanhamento" && (role === "admin_master" || role === "nutricionista") && (
               <CarePanel
-                scope={role === "admin_master" ? null : carteira}
+                scope={focusScope(company, role === "admin_master" ? null : carteira)}
                 revision={overviewRevision}
-                initialClient={entryCompany}
+                initialClient={company}
+                onClientChange={showCompanyPicker ? chooseCompany : undefined}
                 focusedId={focusedEntityId}
               />
             )}
             {tab === "history" && (
               <HistoryPanel
                 embedded
-                scope={historyScope}
+                scope={overviewScope}
                 clientName={
-                  clients.find((item) => historyScope?.length === 1 && item.id === historyScope[0])
-                    ?.name
+                  clients.find(
+                    (item) => overviewScope?.length === 1 && item.id === overviewScope[0],
+                  )?.name
                 }
                 revision={overviewRevision}
                 onReprint={reprintLabel}
@@ -2221,9 +2292,11 @@ export function Workspace() {
   );
 }
 
-function Brand({ inverse = false }: { inverse?: boolean }) {
+function Brand({ inverse = false, compact = false }: { inverse?: boolean; compact?: boolean }) {
   return (
-    <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+    <div
+      className={`flex min-w-0 items-center gap-2 sm:gap-3 ${compact ? "brand-compact shrink-0" : ""}`}
+    >
       <img
         src={tinutriLogo}
         alt="TiNutri"

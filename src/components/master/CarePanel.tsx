@@ -34,17 +34,21 @@ export function CarePanel({
   scope,
   revision = 0,
   initialClient = "",
+  onClientChange,
   initialFilter = "all",
   focusedId = null,
 }: {
   scope: string[] | null;
   revision?: number;
   initialClient?: string;
+  /** Empresa em foco no topo: o filtro de empresa desta tela passa a trocá-la. */
+  onClientChange?: (id: string) => void;
   initialFilter?: string;
   focusedId?: string | null;
 }) {
   const [search, setSearch] = useState("");
-  const [client, setClient] = useState(initialClient);
+  const [client, setLocalClient] = useState(initialClient);
+  const setClient = (id: string) => (onClientChange ?? setLocalClient)(id);
   const [kind, setKind] = useState("");
   const [filter, setFilter] = useState(initialFilter);
   const [attempt, setAttempt] = useState(0);
@@ -59,7 +63,7 @@ export function CarePanel({
   const formId = useId();
   const key = scopeKey(scope);
   const term = useDebouncedValue(search.trim());
-  useEffect(() => setClient(initialClient), [initialClient]);
+  useEffect(() => setLocalClient(initialClient), [initialClient]);
   useEffect(() => setFilter(initialFilter), [initialFilter]);
   const load = useCallback(
     async (offset: number, size: number, signal: AbortSignal) => {

@@ -32,8 +32,8 @@ type Props = {
   overview: ReturnType<typeof useOperationalOverview>;
   clients: { id: string; name: string }[];
   userName: string;
+  /** Empresa em foco no topo; vazio = todas. */
   clientId: string;
-  onClientChange: (id: string) => void;
   onNavigate: (tab: "emit" | "products" | "team" | "history") => void;
   onWindow: (window: ExpiryWindow) => void;
   onLabel: (id: string) => void;
@@ -48,7 +48,6 @@ export function OperationalDashboard({
   clients,
   userName,
   clientId,
-  onClientChange,
   onNavigate,
   onWindow,
   onLabel,
@@ -93,28 +92,10 @@ export function OperationalDashboard({
       </header>
 
       <div className="dashboard-context flex flex-row items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 max-sm:px-3 max-sm:py-2">
-        {clients.length > 1 ? (
-          <label className="flex min-w-0 flex-1 items-center gap-3 text-xs font-semibold sm:max-w-sm">
-            <span className="max-sm:sr-only">Empresa</span>
-            <SystemSelect
-              aria-label="Empresa"
-              className="!min-w-0 !rounded-lg !py-2 text-sm"
-              value={clientId}
-              onChange={(event) => onClientChange(event.target.value)}
-            >
-              <option value="">Todas as empresas</option>
-              {clients.map((client) => (
-                <option key={client.id} value={client.id}>
-                  {client.name}
-                </option>
-              ))}
-            </SystemSelect>
-          </label>
-        ) : (
-          <p className="text-sm font-semibold">
-            {selectedClient?.name ?? clients[0]?.name ?? "Sua operação"}
-          </p>
-        )}
+        <p className="min-w-0 truncate text-sm font-semibold">
+          {selectedClient?.name ??
+            (clients.length > 1 ? "Todas as empresas" : (clients[0]?.name ?? "Sua operação"))}
+        </p>
         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
           <span role="status" className="flex items-center gap-2 max-sm:sr-only">
             <span

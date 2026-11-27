@@ -1,5 +1,5 @@
 import { SystemSelect } from "@/components/ui/system-select";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { format, startOfDay, addDays } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useDebouncedValue, usePaginatedQuery } from "@/hooks/use-paginated-query";
@@ -12,13 +12,18 @@ import { Button } from "@/components/ui/button";
 export function ActivitiesPanel({
   revision,
   initialClient = "",
+  onClientChange,
   onAction,
 }: {
   revision: number;
   initialClient?: string;
+  /** Empresa em foco no topo: o filtro de empresa desta tela passa a trocá-la. */
+  onClientChange?: (id: string) => void;
   onAction: (action: RecentAction) => void;
 }) {
-  const [client, setClient] = useState(initialClient);
+  const [client, setLocalClient] = useState(initialClient);
+  const setClient = (id: string) => (onClientChange ?? setLocalClient)(id);
+  useEffect(() => setLocalClient(initialClient), [initialClient]);
   const [actor, setActor] = useState("");
   const [entity, setEntity] = useState("");
   const [date, setDate] = useState("");
