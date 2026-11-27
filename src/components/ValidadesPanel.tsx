@@ -65,6 +65,8 @@ type Props = {
   window: ExpiryWindow;
   onWindowChange: (window: ExpiryWindow) => void;
   clientName: string;
+  /** O seletor do topo já mostra a empresa: o filtro e a linha de empresa somem. */
+  companyInTopbar?: boolean;
   onOpenLabel: (id: string) => void;
 };
 const SETTLEMENTS: { value: Settlement; name: string; description: string }[] = [
@@ -86,6 +88,7 @@ export function ValidadesPanel({
   window,
   onWindowChange,
   clientName,
+  companyInTopbar = false,
   onOpenLabel,
 }: Props) {
   const [clientQuery, setClientQuery] = useState("");
@@ -325,10 +328,12 @@ export function ValidadesPanel({
       </header>
       <LossesDialog open={showLosses} onClose={() => setShowLosses(false)} scopeKey={accessKey} />
       <div className="validities-context flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-        <p className="flex min-w-0 items-center gap-2">
-          <Building2 className="size-4 shrink-0" />
-          <span>{clientName}</span>
-        </p>
+        {!companyInTopbar && (
+          <p className="flex min-w-0 items-center gap-2">
+            <Building2 className="size-4 shrink-0" />
+            <span>{clientName}</span>
+          </p>
+        )}
         <span>
           {loading
             ? "Consultando dados…"
@@ -370,18 +375,20 @@ export function ValidadesPanel({
           data-open={moreFilters ? "" : undefined}
         >
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <FilterField label="Cliente">
-              {/* Quem acessa uma única empresa vê o nome dela fixo; a busca livre é para quem vê várias. */}
-              {scope?.length === 1 ? (
-                <FixedCompany name={clientName} />
-              ) : (
-                <input
-                  value={clientQuery}
-                  onChange={(event) => setClientQuery(event.target.value)}
-                  placeholder="Nome da empresa"
-                />
-              )}
-            </FilterField>
+            {/* Empresa escolhida no topo dispensa o filtro; quem acessa uma só a vê fixa. */}
+            {!(companyInTopbar && scope?.length === 1) && (
+              <FilterField label="Cliente">
+                {scope?.length === 1 ? (
+                  <FixedCompany name={clientName} />
+                ) : (
+                  <input
+                    value={clientQuery}
+                    onChange={(event) => setClientQuery(event.target.value)}
+                    placeholder="Nome da empresa"
+                  />
+                )}
+              </FilterField>
+            )}
             <FilterField label="Lote">
               <input
                 value={lotQuery}

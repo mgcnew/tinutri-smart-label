@@ -307,9 +307,24 @@ function AdminMaster() {
           <img src={logo} alt="TiNutri" width={36} height={36} className="size-9 rounded-lg" />
           <span className="text-sm font-semibold max-sm:hidden">Área Master</span>
           {companies.length > 1 && (
-            <CompanyPicker companies={companies} value={context} onChange={setContext} />
+            <CompanyPicker
+              companies={companies}
+              value={context}
+              onChange={setContext}
+              allOnly={tab === "empresas" || tab === "carteira" || tab === "configuracoes"}
+            />
           )}
-          <div className="workspace-user ml-auto flex min-w-0 items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="ml-auto shrink-0"
+            aria-label="Atualizar dados"
+            title="Atualizar dados"
+            onClick={changed}
+          >
+            <RefreshCw />
+          </Button>
+          <div className="workspace-user flex min-w-0 items-center gap-2">
             <UserAvatar userId={user.id} name={user.name} editable />
             <div className="min-w-0">
               <p className="truncate text-xs font-medium">{user.name}</p>
@@ -321,21 +336,11 @@ function AdminMaster() {
       <div className="workspace-layout flex">
         <aside className="workspace-sidebar hidden w-60 shrink-0 lg:block">
           <div className="workspace-sidebar-content flex flex-col">
-            <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">
-              Gestão e acompanhamento
-            </p>
             {menu}
             {actions}
           </div>
         </aside>
         <main className="workspace-main min-w-0 flex-1">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <p>TiNutri · {sections.find((item) => item.id === tab)?.name}</p>
-            <Button variant="ghost" className="text-xs" onClick={changed}>
-              <RefreshCw />
-              Atualizar
-            </Button>
-          </div>
           {warning && (
             <p role="alert" className="clients-error mb-5">
               {warning}
@@ -343,6 +348,8 @@ function AdminMaster() {
           )}
           {tab === "visao" && (
             <OverviewPanel
+              client={context}
+              clientName={companies.find((item) => item.id === context)?.name}
               revision={revision}
               onAction={setAudit}
               onCompanies={(filter) => {
@@ -356,7 +363,11 @@ function AdminMaster() {
               }}
               onUsers={() => navigate("usuarios")}
               onReport={() => setReport(true)}
-              onExpiry={(value) => window.location.assign(`/?painel=validades&janela=${value}`)}
+              onExpiry={(value) =>
+                window.location.assign(
+                  `/?painel=validades&janela=${value}${context ? `&empresa=${context}` : ""}`,
+                )
+              }
             />
           )}{" "}
           {tab === "empresas" && (

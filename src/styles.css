@@ -107,8 +107,9 @@
   --secondary-foreground: var(--ink);
   --muted: var(--surface-soft);
   --muted-foreground: var(--ink-soft);
-  --accent: oklch(0.78 0.13 85);
-  --accent-foreground: oklch(0.24 0.05 70);
+  /* Hover e "hoje" dos componentes base: neutro, nunca o âmbar do shadcn (estados usam warn-*). */
+  --accent: var(--tint-neutral);
+  --accent-foreground: var(--ink);
   --destructive: #c0352b;
   --destructive-foreground: #fff;
   --border: var(--line);
@@ -721,6 +722,19 @@ input.company-fixed:focus-visible {
 @media (max-width: 639px) {
   .company-picker {
     margin-left: 0;
+  }
+  /* Alvo de toque de 44px no celular, sem aumentar o topo. */
+  .workspace-topbar .company-picker input[role="combobox"] {
+    height: 44px;
+    min-height: 44px;
+  }
+  .workspace-avatar-button {
+    position: relative;
+  }
+  .workspace-avatar-button::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
   }
   .brand-compact > div {
     display: none;
@@ -2567,6 +2581,44 @@ html {
   }
   .validities-overview > div:first-child {
     margin-bottom: 8px;
+  }
+}
+
+/* Início no celular: as três janelas viram uma faixa de números, como em Validades. */
+@media (max-width: 639px) {
+  .dashboard-windows {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .dashboard-windows .dashboard-metric {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 64px;
+    padding: 10px 6px;
+    text-align: center;
+  }
+  .dashboard-windows .dashboard-metric > div,
+  .dashboard-windows .dashboard-metric-unit,
+  .dashboard-windows .dashboard-metric-note {
+    display: none;
+  }
+  .dashboard-windows .dashboard-metric-value {
+    order: -1;
+    margin-top: 0;
+    font-size: 24px;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .dashboard-windows .dashboard-metric-today .dashboard-metric-value {
+    color: var(--warn-ink);
+  }
+  .dashboard-windows .dashboard-metric > p:first-of-type {
+    margin-top: 2px;
+    padding-right: 0;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
   }
 }
 

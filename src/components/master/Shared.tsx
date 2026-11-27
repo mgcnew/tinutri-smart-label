@@ -1,4 +1,5 @@
 import { cloneElement, useId, type ReactElement, type ReactNode } from "react";
+import { PageHeader } from "@/components/PageHeader";
 import {
   Dialog,
   DialogContent,
@@ -114,22 +115,7 @@ export function SaveButton({
     </Button>
   );
 }
-export function Heading({
-  title,
-  description,
-  action,
-}: {
-  title: string;
-  description: string;
-  action?: ReactNode;
-}) {
-  return (
-    <header className="dashboard-heading flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-2 max-w-xl text-sm text-muted-foreground">{description}</p>
-      </div>
-      {action}
-    </header>
-  );
+/** Mantido para as telas da Área Master; o título de página é o mesmo do app. */
+export function Heading(props: { title: string; description: string; action?: ReactNode }) {
+  return <PageHeader {...props} />;
 }

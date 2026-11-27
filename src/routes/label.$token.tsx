@@ -473,7 +473,7 @@ function LabelLookup() {
                           </span>
                         </span>
                         <span
-                          className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase ${STATUS_STYLE[itemStatus]}`}
+                          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold uppercase ${STATUS_STYLE[itemStatus]}`}
                         >
                           {STATUS_TEXT[itemStatus]}
                         </span>

@@ -5,24 +5,31 @@ import { EVENT_NAMES, type RecentAction } from "@/lib/dashboard";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { PageLoading } from "@/components/PaginationControls";
 export function RecentActivities({
+  client = "",
   revision,
   onAction,
 }: {
+  client?: string;
   revision: number;
   onAction: (action: RecentAction) => void;
 }) {
-  const load = useCallback(async (_offset: number, _size: number, signal: AbortSignal) => {
-    const { data, error } = await supabase
-      .from("activity_logs")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(5)
-      .abortSignal(signal);
-    if (error) throw error;
-    return { rows: data ?? [], total: data?.length ?? 0 };
-  }, []);
-  const list = usePaginatedQuery("recent", load, revision);
+  const load = useCallback(
+    async (_offset: number, _size: number, signal: AbortSignal) => {
+      let query = supabase
+        .from("activity_logs")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(5)
+        .abortSignal(signal);
+      if (client) query = query.eq("client_id", client);
+      const { data, error } = await query;
+      if (error) throw error;
+      return { rows: data ?? [], total: data?.length ?? 0 };
+    },
+    [client],
+  );
+  const list = usePaginatedQuery(`recent:${client}`, load, revision);
   return (
     <section className="rounded-2xl border bg-card p-5">
       <h2 className="font-semibold">Últimas ações de gestão</h2>

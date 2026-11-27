@@ -34,6 +34,8 @@ type Props = {
   userName: string;
   /** Empresa em foco no topo; vazio = todas. */
   clientId: string;
+  /** O nome da empresa já está no seletor do topo: aqui fica só o estado da consulta. */
+  companyInTopbar?: boolean;
   onNavigate: (tab: "emit" | "products" | "team" | "history") => void;
   onWindow: (window: ExpiryWindow) => void;
   onLabel: (id: string) => void;
@@ -48,6 +50,7 @@ export function OperationalDashboard({
   clients,
   userName,
   clientId,
+  companyInTopbar = false,
   onNavigate,
   onWindow,
   onLabel,
@@ -92,12 +95,19 @@ export function OperationalDashboard({
       </header>
 
       <div className="dashboard-context flex flex-row items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 max-sm:px-3 max-sm:py-2">
-        <p className="min-w-0 truncate text-sm font-semibold">
-          {selectedClient?.name ??
-            (clients.length > 1 ? "Todas as empresas" : (clients[0]?.name ?? "Sua operação"))}
-        </p>
-        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span role="status" className="flex items-center gap-2 max-sm:sr-only">
+        {!companyInTopbar && (
+          <p className="min-w-0 truncate text-sm font-semibold">
+            {selectedClient?.name ??
+              (clients.length > 1 ? "Todas as empresas" : (clients[0]?.name ?? "Sua operação"))}
+          </p>
+        )}
+        <div
+          className={`flex items-center justify-between gap-2 text-xs text-muted-foreground ${companyInTopbar ? "flex-1" : ""}`}
+        >
+          <span
+            role="status"
+            className={`flex items-center gap-2 ${companyInTopbar ? "" : "max-sm:sr-only"}`}
+          >
             <span
               aria-hidden="true"
               className={`dashboard-status-dot ${loading ? "is-loading" : labelsError || actionsError ? "is-error" : ""}`}
@@ -161,7 +171,7 @@ export function OperationalDashboard({
             <h2>Controle de validades</h2>
             <span>Próximos 7 dias</span>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3" aria-busy={loading}>
+          <div className="dashboard-windows grid gap-3 sm:grid-cols-3" aria-busy={loading}>
             {windows.map((window, index) => {
               const items = visible.filter((label) => expiryWindow(label, now) === window);
               // O tom de alerta só aparece quando há de fato algo vencendo hoje.
@@ -192,11 +202,11 @@ export function OperationalDashboard({
                     ) : (
                       productCount(items)
                     )}
-                    <span className="ml-2 text-xs font-normal tracking-normal text-muted-foreground">
+                    <span className="dashboard-metric-unit ml-2 text-xs font-normal tracking-normal text-muted-foreground">
                       produto{productCount(items) === 1 ? "" : "s"}
                     </span>
                   </p>
-                  <p className="mt-2 text-xs text-muted-foreground">
+                  <p className="dashboard-metric-note mt-2 text-xs text-muted-foreground">
                     {loading
                       ? "Consultando validades…"
                       : `${items.length} etiqueta${items.length === 1 ? "" : "s"} para acompanhar`}

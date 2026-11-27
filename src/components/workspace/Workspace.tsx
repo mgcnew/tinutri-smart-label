@@ -1,4 +1,5 @@
 import { LabelWorkspaceNav } from "@/components/LabelWorkspaceNav";
+import { PageHeader } from "@/components/PageHeader";
 import { SystemDate } from "@/components/ui/system-date";
 import { FixedCompany } from "@/components/FixedCompany";
 import { ALL_COMPANIES, CompanyPicker } from "@/components/CompanyPicker";
@@ -1555,7 +1556,12 @@ export function Workspace() {
           </div>
           <Brand compact={showCompanyPicker} />
           {showCompanyPicker && (
-            <CompanyPicker companies={activeClients} value={company} onChange={chooseCompany} />
+            <CompanyPicker
+              companies={activeClients}
+              value={company}
+              onChange={chooseCompany}
+              allOnly={tab === "carteira" || tab === "clients"}
+            />
           )}
           <UserStrip
             userId={userId}
@@ -1657,6 +1663,7 @@ export function Workspace() {
               userName={userName}
               canViewHistory={permissions.ver_historico}
               clientId={company}
+              companyInTopbar={showCompanyPicker}
               onNavigate={navigateTab}
               onWindow={(window) => {
                 setValidityWindow(window);
@@ -1693,11 +1700,7 @@ export function Workspace() {
                     <div className="grid gap-4 sm:grid-cols-2">
                       <EmitField
                         label="Cliente"
-                        hint={
-                          showCompanyPicker && company
-                            ? "Definida no topo. Troque lá para emitir em outra empresa."
-                            : undefined
-                        }
+                        hint={showCompanyPicker && company ? "Escolhida no topo" : undefined}
                       >
                         {singleCompany || (showCompanyPicker && company) ? (
                           <FixedCompany name={singleCompany?.name ?? companyName(company)} />
@@ -2232,6 +2235,7 @@ export function Workspace() {
             {tab === "validades" && (
               <ValidadesPanel
                 embedded
+                companyInTopbar={showCompanyPicker}
                 canDiscard={permissions.descartar}
                 scope={overviewScope}
                 revision={overviewRevision}
@@ -2267,6 +2271,7 @@ export function Workspace() {
             {tab === "history" && (
               <HistoryPanel
                 embedded
+                companyInTopbar={showCompanyPicker}
                 scope={overviewScope}
                 clientName={
                   clients.find(
@@ -2604,24 +2609,6 @@ function UserStrip({
   );
 }
 
-function PanelHeader({
-  eyebrow,
-  title,
-  description,
-}: {
-  eyebrow: string;
-  title: string;
-  description: string;
-}) {
-  return (
-    <>
-      <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-primary">{eyebrow}</p>
-      <h1 className="mt-2 text-3xl font-bold">{title}</h1>
-      <p className="mt-2 text-muted-foreground">{description}</p>
-    </>
-  );
-}
-
 function TeamPanel({
   scope,
   clients,
@@ -2668,8 +2655,7 @@ function TeamPanel({
   );
   return (
     <section>
-      <PanelHeader
-        eyebrow="Equipe"
+      <PageHeader
         title="Colaboradores"
         description="Cadastre os responsáveis que aparecerão nas etiquetas."
       />
@@ -2745,7 +2731,7 @@ function TeamPanel({
             placeholder="Ex.: Cozinheira"
           />
         </Field>
-        <label className="flex items-center gap-3 font-semibold sm:col-span-3">
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold sm:col-span-3">
           <input
             className="size-5 w-auto"
             type="checkbox"

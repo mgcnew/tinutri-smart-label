@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
+import { PageHeader } from "@/components/PageHeader";
 import { LoaderCircle, UserPlus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { SwitchVisual } from "@/components/ui/switch";
 import { SystemSelect } from "@/components/ui/system-select";
 import { supabase } from "@/integrations/supabase/client";
 import { PERMISSIONS, type AppRole, type Permission, type Permissions } from "@/lib/permissions";
@@ -140,15 +141,10 @@ export function TeamAccessPanel({
 
   return (
     <section className="space-y-6">
-      <header className="dashboard-heading">
-        <div>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Equipe e acessos</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Convide pessoas da sua empresa e escolha o que cada uma pode fazer. Tudo fica registrado
-            no histórico de atividades.
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title="Equipe e acessos"
+        description="Convide pessoas da sua empresa e escolha o que cada uma pode fazer. Tudo fica registrado no histórico de atividades."
+      />
 
       {notice && (
         <p
@@ -285,12 +281,7 @@ export function TeamAccessPanel({
                         onClick={() => void setPermission(member, item.id, !checked)}
                         className="grid min-h-11 min-w-11 place-items-center disabled:opacity-50"
                       >
-                        <Switch
-                          checked={checked}
-                          tabIndex={-1}
-                          aria-hidden="true"
-                          className="pointer-events-none"
-                        />
+                        <SwitchVisual checked={checked} />
                       </button>
                     </li>
                   );

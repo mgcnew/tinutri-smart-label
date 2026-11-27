@@ -1,4 +1,5 @@
 import { SystemSelect } from "@/components/ui/system-select";
+import { PageHeader } from "@/components/PageHeader";
 import {
   cloneElement,
   useCallback,
@@ -347,27 +348,27 @@ export function ProductsPanel({
   };
   return (
     <section className="products-page clients-page space-y-6">
-      <header className="dashboard-heading flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Produtos</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Organize os produtos e as regras aplicadas às etiquetas.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <ProductImportDialog
-            clients={activeClients.filter((client) => scope === null || scope.includes(client.id))}
-            initialClient={clientFilter}
-            refresh={refresh}
-            recordActivity={recordActivity}
-            onSuccess={setNotice}
-          />
-          <Button ref={newButton} className="dashboard-primary h-11" onClick={startNew}>
-            <Plus />
-            Cadastrar produto
-          </Button>
-        </div>
-      </header>
+      <PageHeader
+        title="Produtos"
+        description="Organize os produtos e as regras aplicadas às etiquetas."
+        action={
+          <>
+            <ProductImportDialog
+              clients={activeClients.filter(
+                (client) => scope === null || scope.includes(client.id),
+              )}
+              initialClient={clientFilter}
+              refresh={refresh}
+              recordActivity={recordActivity}
+              onSuccess={setNotice}
+            />
+            <Button ref={newButton} className="dashboard-primary h-11" onClick={startNew}>
+              <Plus />
+              Cadastrar produto
+            </Button>
+          </>
+        }
+      />
       <div className="clients-toolbar grid gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,220px)]">
         <div className="relative">
           <Search

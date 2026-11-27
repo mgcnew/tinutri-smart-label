@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { PageHeader } from "@/components/PageHeader";
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -182,15 +183,11 @@ export function PortfolioPanel({
 
   return (
     <section className="space-y-6" aria-labelledby="portfolio-title">
-      <header className="dashboard-heading flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 id="portfolio-title">Carteira</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Como está cada cliente no período. Quem precisa de atenção aparece primeiro, com o
-            motivo.
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        id="portfolio-title"
+        title="Carteira"
+        description="Como está cada cliente no período. Quem precisa de atenção aparece primeiro, com o motivo."
+      />
 
       <div className="dashboard-context flex flex-col gap-3 rounded-xl border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <label className="flex min-w-0 items-center gap-3 text-xs font-semibold sm:max-w-xs">

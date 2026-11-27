@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { PageHeader } from "@/components/PageHeader";
 import {
   BellRing,
   CircleUser,
@@ -13,7 +14,7 @@ import {
 import { usePush } from "@/components/AlertCenter";
 import { NetworkPrinterSetup } from "@/components/NetworkPrinterSetup";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { SwitchVisual } from "@/components/ui/switch";
 import { SystemSelect } from "@/components/ui/system-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAlertSound } from "@/hooks/use-alert-sound";
@@ -93,12 +94,7 @@ function SwitchRow({
       {status && (
         <span className="shrink-0 text-xs font-semibold text-muted-foreground">{status}</span>
       )}
-      <Switch
-        checked={checked}
-        tabIndex={-1}
-        aria-hidden="true"
-        className="pointer-events-none shrink-0"
-      />
+      <SwitchVisual checked={checked} />
     </button>
   );
 }
@@ -455,14 +451,10 @@ export function SettingsPanel(props: Props) {
   const { tab, onTabChange } = props;
   return (
     <section className="settings-page space-y-6">
-      <header className="dashboard-heading">
-        <div>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Configurações</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Tema, alertas, impressora e conta, organizados por assunto.
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title="Configurações"
+        description="Tema, alertas, impressora e conta, organizados por assunto."
+      />
       <Tabs value={tab} onValueChange={(value) => onTabChange(value as SettingsTab)}>
         <TabsList className="thin-scroll h-auto w-full justify-start gap-1 overflow-x-auto p-1 sm:w-auto">
           {TAB_META.map((item) => (

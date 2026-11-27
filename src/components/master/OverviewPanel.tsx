@@ -17,6 +17,8 @@ import { RecentActivities } from "./RecentActivities";
 import type { RecentAction } from "@/lib/dashboard";
 import { Button } from "@/components/ui/button";
 export function OverviewPanel({
+  client = "",
+  clientName,
   revision,
   onCompanies,
   onCare,
@@ -25,6 +27,9 @@ export function OverviewPanel({
   onExpiry,
   onAction,
 }: {
+  /** Empresa em foco no topo; vazio = todas. */
+  client?: string;
+  clientName?: string;
   revision: number;
   onAction: (action: RecentAction) => void;
   onCompanies: (filter: "all" | "ativa" | "sem_responsavel" | "suspensa") => void;
@@ -37,20 +42,24 @@ export function OverviewPanel({
   const load = useCallback(
     async (_offset: number, _size: number, signal: AbortSignal) => {
       const { data, error } = await management
-        .rpc("master_summary", summaryArgs(null, days))
+        .rpc("master_summary", summaryArgs(client || null, days))
         .abortSignal(signal);
       if (error) throw new Error(errorMessage(error));
       return { rows: [data as unknown as Summary], total: 1 };
     },
-    [days],
+    [days, client],
   );
-  const query = usePaginatedQuery(String(days), load, revision);
+  const query = usePaginatedQuery(`${days}:${client}`, load, revision);
   const summary = query.rows[0];
   return (
     <section className="space-y-6">
       <Heading
         title="Visão geral"
-        description="Priorize o que precisa de atenção nas empresas e no acompanhamento profissional."
+        description={
+          client
+            ? `Indicadores de ${clientName ?? "da empresa escolhida"}. Escolha "Todas as empresas" no topo para ver a carteira inteira.`
+            : "Priorize o que precisa de atenção nas empresas e no acompanhamento profissional."
+        }
         action={
           <div className="flex flex-wrap gap-2">
             <SystemSelect
@@ -128,7 +137,8 @@ export function OverviewPanel({
                 ].map(([name, value, total]) => (
                   <button
                     key={String(value)}
-                    className={`master-priority rounded-xl border p-4 text-left ${value === "expired" ? "is-red" : value === "today" ? "is-orange" : ""}`}
+                    // Cor de estado só com contagem: zero volta para o neutro.
+                    className={`master-priority rounded-xl border p-4 text-left ${Number(total) > 0 ? (value === "expired" ? "is-red" : value === "today" ? "is-orange" : "") : ""}`}
                     onClick={() => onExpiry(value as "expired")}
                   >
                     <CalendarClock className="size-4" />
@@ -198,7 +208,7 @@ export function OverviewPanel({
           </>
         )
       )}
-      <RecentActivities revision={revision} onAction={onAction} />
+      <RecentActivities client={client} revision={revision} onAction={onAction} />
     </section>
   );
 }

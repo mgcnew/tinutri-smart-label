@@ -1,4 +1,5 @@
 import { cloneElement, useCallback, useId, useState, type ReactElement } from "react";
+import { PageHeader } from "@/components/PageHeader";
 import { SystemDate } from "@/components/ui/system-date";
 import { addDays, format, isValid, startOfDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -50,6 +51,7 @@ function applyFilters<
 export function HistoryPanel({
   scope,
   clientName,
+  companyInTopbar = false,
   revision,
   onReprint,
   onDuplicate,
@@ -59,6 +61,8 @@ export function HistoryPanel({
   scope: string[] | null;
   /** Nome da empresa quando o acesso é a uma só. */
   clientName?: string;
+  /** O seletor do topo já mostra a empresa: o filtro e a linha de empresa somem. */
+  companyInTopbar?: boolean;
   revision: number;
   onReprint: (record: OperationalLabel) => void;
   onDuplicate: (record: OperationalLabel) => void;
@@ -173,14 +177,10 @@ export function HistoryPanel({
   return (
     <section className="history-page space-y-6">
       {!embedded && (
-        <header className="dashboard-heading">
-          <div>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Etiquetas emitidas</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Consulte todas as emissões, com filtros e páginas.
-            </p>
-          </div>
-        </header>
+        <PageHeader
+          title="Etiquetas emitidas"
+          description="Consulte todas as emissões, com filtros e páginas."
+        />
       )}
       <div className="mt-7 grid gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-2 xl:grid-cols-5">
         <Field
@@ -206,17 +206,19 @@ export function HistoryPanel({
             placeholder="Pesquisar responsável"
           />
         </Field>
-        <Field label="Cliente">
-          {scope?.length === 1 && clientName ? (
-            <FixedCompany name={clientName} />
-          ) : (
-            <input
-              value={clientQuery}
-              onChange={(event) => setClientQuery(event.target.value)}
-              placeholder="Pesquisar cliente"
-            />
-          )}
-        </Field>
+        {!(companyInTopbar && scope?.length === 1) && (
+          <Field label="Cliente">
+            {scope?.length === 1 && clientName ? (
+              <FixedCompany name={clientName} />
+            ) : (
+              <input
+                value={clientQuery}
+                onChange={(event) => setClientQuery(event.target.value)}
+                placeholder="Pesquisar cliente"
+              />
+            )}
+          </Field>
+        )}
         <Field label="Lote">
           <input
             value={lotQuery}
