@@ -306,7 +306,7 @@
     font-family: var(--font-display);
   }
 
-  input,
+  input:not([type="checkbox"]):not([type="radio"]),
   :is(select, .system-select-trigger),
   textarea {
     width: 100%;
@@ -316,7 +316,16 @@
     padding: 0.75rem 0.875rem;
     color: var(--color-foreground);
   }
-  input:focus-visible,
+  /* Caixas de seleção e rádios: tamanho fixo e verde do sistema, nunca esticados como campos. */
+  input:is([type="checkbox"], [type="radio"]) {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    flex-shrink: 0;
+    cursor: pointer;
+    accent-color: var(--brand-ink);
+  }
+  input:not([type="checkbox"]):not([type="radio"]):focus-visible,
   :is(select, .system-select-trigger):focus-visible,
   textarea:focus-visible {
     border-color: var(--ring);
@@ -1332,7 +1341,7 @@ input.company-fixed:focus-visible {
     background-color 0.15s,
     color 0.15s;
 }
-.master-form input,
+.master-form input:not([type="checkbox"]):not([type="radio"]),
 .master-form :is(select, .system-select-trigger) {
   min-width: 0;
   min-height: 44px;
@@ -1585,14 +1594,14 @@ input.company-fixed:focus-visible {
 .client-dialog {
   color: var(--ink);
 }
-.client-dialog input,
+.client-dialog input:not([type="checkbox"]):not([type="radio"]),
 .client-dialog :is(select, .system-select-trigger) {
   min-height: 46px;
   font-size: 14px;
   border-radius: 10px;
   background: var(--surface);
 }
-.client-dialog input:focus,
+.client-dialog input:not([type="checkbox"]):not([type="radio"]):focus,
 .client-dialog :is(select, .system-select-trigger):focus {
   border-color: var(--brand-ink);
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--brand-ink) 14%, transparent);
@@ -1701,9 +1710,9 @@ input.company-fixed:focus-visible {
 .emit-form {
   box-shadow: var(--shadow-card);
 }
-.emit-form input,
+.emit-form input:not([type="checkbox"]):not([type="radio"]),
 .emit-form :is(select, .system-select-trigger),
-.printer-dialog input,
+.printer-dialog input:not([type="checkbox"]):not([type="radio"]),
 .printer-dialog :is(select, .system-select-trigger) {
   min-width: 0;
   min-height: 46px;
@@ -2121,11 +2130,11 @@ label {
 .master-workspace .workspace-main {
   max-width: 1680px;
 }
-.master-workspace input,
+.master-workspace input:not([type="checkbox"]):not([type="radio"]),
 .master-workspace :is(select, .system-select-trigger),
-.care-page input,
+.care-page input:not([type="checkbox"]):not([type="radio"]),
 .care-page :is(select, .system-select-trigger),
-.master-dialog input,
+.master-dialog input:not([type="checkbox"]):not([type="radio"]),
 .master-dialog :is(select, .system-select-trigger) {
   min-height: 46px;
   min-width: 0;

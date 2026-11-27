@@ -682,9 +682,12 @@ export function ProductsPanel({
                   <legend className="px-1 text-sm font-semibold">
                     Alérgenos (impressos na etiqueta)
                   </legend>
-                  <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                  <div className="mt-1 grid gap-x-4 sm:grid-cols-2">
                     {ALLERGENS.map((allergen) => (
-                      <label key={allergen.code} className="flex items-center gap-2 text-sm">
+                      <label
+                        key={allergen.code}
+                        className="flex min-h-11 cursor-pointer items-center gap-3 text-sm"
+                      >
                         <input
                           type="checkbox"
                           checked={form.allergens.includes(allergen.code)}
