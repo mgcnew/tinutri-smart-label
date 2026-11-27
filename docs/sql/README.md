@@ -132,4 +132,4 @@ Aplicado pelo usuário no projeto `ylkiyncsqubuxrtwyxwv`; conferido pela API em 
 
 `36-foto-do-usuario.sql` cria o bucket privado `avatars` (até 512 KB, JPEG ou WebP) e as políticas de `storage.objects`: cada pessoa só envia, vê, troca e remove o próprio arquivo `<id do usuário>/avatar`. Não cria coluna. O app recorta a foto em quadrado de 256 px antes de enviar e a mostra por link temporário (1 h). Clicar no avatar do topo (painel e Área Master) abre **Adicionar foto / Trocar foto / Remover foto**; no menu do celular a foto só aparece. Sem o SQL 36, o avatar continua com a inicial e o envio informa erro. Testes: `npm run test:avatar` (PGlite).
 
-Pendente: aplicar no projeto `ylkiyncsqubuxrtwyxwv`.
+Aplicado no projeto `ylkiyncsqubuxrtwyxwv`; conferido pela API em 27/11/2026: o bucket `avatars` existe, privado, com limite de 524288 bytes e só `image/jpeg` e `image/webp`; com a chave pública a listagem volta vazia e o envio é recusado pela RLS (403). As políticas com sessão de usuário real não foram conferidas pela API.

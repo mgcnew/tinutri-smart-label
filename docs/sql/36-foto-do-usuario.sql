@@ -1,6 +1,6 @@
 -- Aplicação manual. Foto de cada usuário no avatar do topo.
 -- Bucket privado `avatars`; cada pessoa tem uma pasta com o próprio id e um único arquivo `avatar`.
--- Só a própria pessoa vê, envia, troca e remove a foto; o app mostra por link temporário.A
+-- Só a própria pessoa vê, envia, troca e remove a foto; o app mostra por link temporário.
 -- Não cria coluna: a existência do arquivo é o que liga a foto. Não apaga dados.
 begin;
 
