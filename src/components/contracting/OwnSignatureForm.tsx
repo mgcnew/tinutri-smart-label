@@ -134,8 +134,8 @@ export function OwnSignatureForm({
           onClick={() =>
             void run(async () => {
               const result = await onRequest();
+              // O aceite marcado continua: sem ele, confirmar o código e pedir outro ficavam bloqueados sem aviso.
               setCode("");
-              setAccepted(false);
               await onRefresh();
               setNotice(
                 result.state === "sent"
@@ -159,7 +159,7 @@ export function OwnSignatureForm({
       </div>
       <p className="text-xs text-muted-foreground">
         Solicitar outro código invalida o anterior. Há um intervalo mínimo de um minuto entre
-        envios.
+        envios. Depois de cinco códigos errados, solicite um novo.
       </p>
     </div>
   );

@@ -101,10 +101,14 @@ Feito pelo usuário com o Master local (`localhost:8081`), assinatura própria e
 Empresa fictícia "Teste erros 27-11" (CNPJ de exemplo 11.444.777/0001-61), contratação `273ab77e…`, cliente no e-mail pessoal do usuário. A contratação assinada anterior não pôde ser revogada porque a Vercel já havia preparado uma fatura sandbox para ela às 17:48 (proteção esperada: com fatura emitida, revogar fica desativado).
 
 - Pedir código sem marcar o aceite: botão desativado, nada enviado. **OK.**
-- Novo pedido em menos de 1 minuto: o servidor barra (um único código no banco), mas a tela responde "Código enviado. Confira seu e-mail…". **Corrigir a mensagem**: dizer que é preciso aguardar e que o código anterior continua valendo.
+- Novo pedido em menos de 1 minuto: o servidor barra (um único código no banco). **Correção de 28/11/2026:** a mensagem "Código enviado" vista no teste era a do primeiro pedido; o segundo clique não chegou a ser feito porque o formulário desmarcava o aceite depois de pedir o código, desativando os botões. Quando o servidor barra, a resposta é "Aguarde ao menos um minuto entre envios". O formulário passou a manter o aceite marcado depois do pedido.
 - Código errado: recusado com "Código inválido, expirado ou indisponível". **OK.** Cinco erros levaram o contador a 5 no banco.
-- Telas: depois de pedir o código, o aceite aparece desmarcado e "Confirmar assinatura" fica desativado sem explicação; a mensagem de erro não informa as tentativas restantes.
-- Ainda não testados: código verdadeiro depois do limite de 5, reenvio invalidando o anterior, código expirado, código reutilizado e link revogado.
+- Telas: depois de pedir o código, o aceite aparecia desmarcado e "Confirmar assinatura" ficava desativado sem explicação (corrigido em 28/11/2026). A mensagem de erro não informa as tentativas restantes; a orientação fixa agora diz que, depois de cinco códigos errados, é preciso pedir um novo.
+- Reenvio depois de 1 minuto: o código novo (17:59:04) invalidou o anterior (17:55:18) no mesmo instante. **OK.** A tela mostrou "Código enviado…".
+- **Entrega:** os quatro códigos enviados em 27/11/2026 (cliente 17:43, 17:55 e 17:59; TiNutri 17:47) ficaram `sent` na fila e, segundo o usuário em 28/11/2026, **todos chegaram** às caixas de entrada (Gmail pessoal e `tinutri50@gmail.com`).
+- Link revogado (28/11/2026, 08:13): o Master gerou um link novo e revogou a contratação; ao abrir o link, a página mostra "Este link está indisponível ou expirou. Solicite um novo link à TiNutri.", sem aceite nem pedido de código. **OK.**
+- Ainda não testados com código verdadeiro: código depois do limite de 5, código expirado e código reutilizado. Pelo SQL 26, código reutilizado devolve "aceito" sem criar segundo aceite.
+- Correções de 28/11/2026: o formulário mantém o aceite marcado depois de pedir o código; a lista de contratos mostra a situação da contratação por link (ex.: "Aguardando assinatura", "Aguardando pagamento", "Link revogado") em vez de "Rascunho"; ao salvar uma minuta de outra empresa, a lista passa a mostrar essa empresa.
 
 ## Conferência posterior de integridade
 

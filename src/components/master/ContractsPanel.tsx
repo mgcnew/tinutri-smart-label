@@ -1,6 +1,7 @@
 import { ContractOfferModal } from "./ContractOfferModal";
 import { ContractEditor } from "./ContractEditor";
 import { useCallback, useEffect, useState } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { Download, FileText, Plus, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SystemSelect } from "@/components/ui/system-select";
@@ -18,6 +19,7 @@ import {
 } from "@/lib/contracts";
 import { Heading, Field, Feedback } from "./Shared";
 import { RemoteSelect } from "./RemoteSelect";
+import { offerStage, STAGE_NAMES, type Offer } from "@/lib/contracting/domain";
 import { PaymentNotifications } from "./PaymentNotifications";
 export function ContractsPanel({
   initialClient = "",
@@ -53,7 +55,40 @@ export function ContractsPanel({
       const { data, error, count } = await query;
       if (error) throw new Error(errorMessage(error));
       if (count === null) throw new Error("Contagem indisponível.");
-      return { rows: data ?? [], total: count };
+      const rows = data ?? [];
+      // A situação da contratação por link (a mais recente de cada minuta) vale mais que "Rascunho".
+      type OfferRow = Pick<
+        Offer,
+        | "contract_id"
+        | "revoked_at"
+        | "expires_at"
+        | "signature_status"
+        | "payment_status"
+        | "activated_at"
+      >;
+      const offers = rows.length
+        ? await (contracts as unknown as SupabaseClient)
+            .from("contract_offers")
+            .select(
+              "contract_id,revoked_at,expires_at,signature_status,payment_status,activated_at",
+            )
+            .in(
+              "contract_id",
+              rows.map((row) => row.id),
+            )
+            .order("created_at", { ascending: false })
+            .abortSignal(signal)
+        : { data: [] };
+      const latest = new Map<string, OfferRow>();
+      for (const offer of (offers.data ?? []) as OfferRow[])
+        if (!latest.has(offer.contract_id)) latest.set(offer.contract_id, offer);
+      return {
+        rows: rows.map((row) => {
+          const offer = latest.get(row.id);
+          return { ...row, offerStage: offer ? STAGE_NAMES[offerStage(offer)] : null };
+        }),
+        total: count,
+      };
     },
     [client, status, term],
   );
@@ -122,7 +157,7 @@ export function ContractsPanel({
             <article key={row.id} className="rounded-2xl border bg-card p-5">
               <div className="flex flex-wrap justify-between gap-3">
                 <h2 className="break-words font-semibold">{row.title}</h2>
-                <span className="client-plan">{CONTRACT_STATUS[row.status]}</span>
+                <span className="client-plan">{row.offerStage ?? CONTRACT_STATUS[row.status]}</span>
               </div>
               {row.company_snapshot &&
                 typeof row.company_snapshot === "object" &&
@@ -176,10 +211,12 @@ export function ContractsPanel({
           record={editing}
           initialClient={client}
           onClose={() => setEditing(undefined)}
-          onSaved={() => {
+          onSaved={(savedClient) => {
             setEditing(undefined);
             setNotice("Minuta salva.");
-            listing.reload();
+            // Minuta de outra empresa: a lista passa a mostrar essa empresa em vez de esconder a minuta.
+            if (client && savedClient !== client) setClient(savedClient);
+            else listing.reload();
           }}
         />
       )}

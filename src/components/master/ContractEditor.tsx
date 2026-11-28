@@ -33,7 +33,8 @@ export function ContractEditor({
   record: ServiceContract | null;
   initialClient: string;
   onClose: () => void;
-  onSaved: () => void;
+  /** Recebe a empresa da minuta salva, para a lista mostrá-la mesmo com outro filtro. */
+  onSaved: (clientId: string) => void;
 }) {
   const [client, setClient] = useState(record?.client_id ?? initialClient);
   const [company, setCompany] = useState<Company | null>(null);
@@ -180,7 +181,7 @@ export function ContractEditor({
         throw new Error(
           "A minuta foi alterada em outra sessão. Reabra o registro antes de salvar.",
         );
-      onSaved();
+      onSaved(record?.client_id ?? client);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível salvar a minuta.");
     } finally {
