@@ -140,4 +140,6 @@ Aplicado no projeto `ylkiyncsqubuxrtwyxwv`; conferido pela API em 27/11/2026: o 
 
 Regras: a nutricionista publica só para empresas da carteira (`nutritionist_clients`); o Master publica para empresas escolhidas, todos os clientes, as nutricionistas ou todos. Recado para empresa chega a admin da empresa, gerente e operador, ou só aos dois primeiros (`client_roles = 'gestores'`). Encerrado ou vencido sai do mural de quem recebe e continua no histórico de quem escreveu. A tela fica em **Mural** no app (menu lateral; no celular, dentro de Menu, com selo de não lidos), e os recados importantes não lidos aparecem no Início. Testes: `npm run test:board` (PGlite).
 
-Pendente: aplicar no projeto `ylkiyncsqubuxrtwyxwv`. Para o aviso no celular, publicar de novo a função `send-alert-push` (ela passa a chamar `claim_board_pushes`; sem o SQL 37 segue só com os avisos de validade).
+Aplicado pelo usuário no projeto `ylkiyncsqubuxrtwyxwv`; conferido em 28/11/2026: as três tabelas existem; a chave pública recebe 401 nas tabelas e em `board_publish` e `claim_board_pushes`. Pela tela, como Master: recado importante para a Gran D Ouro publicado ("0 de 0 pessoas", a empresa ainda não tem usuários), editado (destino travado), encerrado e apagado; o banco ficou sem linhas. Não conferido com usuário de empresa nem com nutricionista reais (ainda não existem).
+
+Pendente: publicar de novo a função `send-alert-push` para o aviso no celular (ela passa a chamar `claim_board_pushes`).
