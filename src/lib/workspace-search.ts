@@ -8,6 +8,7 @@ export type WorkspaceTab =
   | "validades"
   | "history"
   | "acompanhamento"
+  | "mural"
   | "settings"
   | "access";
 const panels: WorkspaceTab[] = [
@@ -20,6 +21,7 @@ const panels: WorkspaceTab[] = [
   "validades",
   "history",
   "acompanhamento",
+  "mural",
   "settings",
   "access",
 ];

@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
   ListPlus,
   LogOut,
+  Megaphone,
   Menu,
   PackagePlus,
   Pencil,
@@ -102,6 +103,7 @@ import { settleLabelRecord } from "@/lib/settlement-actions";
 import { printThermalBatch } from "@/lib/print-thermal";
 import { rankPortfolio, type PortfolioRow } from "@/lib/portfolio";
 import { UserAvatar } from "@/components/UserAvatar";
+import { useBoard } from "@/lib/board";
 
 // Cada painel vira um arquivo à parte: quem abre o dashboard não baixa clientes, produtos, histórico etc.
 const CarePanel = lazy(() =>
@@ -124,6 +126,9 @@ const SettingsPanel = lazy(() =>
 );
 const ValidadesPanel = lazy(() =>
   import("@/components/ValidadesPanel").then((m) => ({ default: m.ValidadesPanel })),
+);
+const BoardPanel = lazy(() =>
+  import("@/components/BoardPanel").then((m) => ({ default: m.BoardPanel })),
 );
 const PortfolioPanel = lazy(() =>
   import("@/components/PortfolioPanel").then((m) => ({ default: m.PortfolioPanel })),
@@ -322,6 +327,8 @@ export function Workspace() {
   );
   const alertSound = useAlertSound(alertCounts);
   const urgentCount = (alertCounts?.expired ?? 0) + (alertCounts?.today ?? 0);
+  const board = useBoard(Boolean(userId && role && !loading), userId, role === "admin_master");
+  const importantUnread = board.unread.filter((post) => post.important);
   const updateAlertDays = (value: number) => {
     const safe = Math.max(1, Math.min(90, Math.floor(value) || 1));
     setAlertDays(safe);
@@ -1548,7 +1555,11 @@ export function Workspace() {
                     tabs={availableTabs}
                     tab={tab}
                     setTab={navigateTab}
-                    badges={{ validades: urgentCount, carteira: criticalCompanies }}
+                    badges={{
+                      validades: urgentCount,
+                      carteira: criticalCompanies,
+                      mural: board.unread.length,
+                    }}
                     closeOnSelect
                   />
                 </nav>
@@ -1588,7 +1599,11 @@ export function Workspace() {
                 tabs={availableTabs}
                 tab={tab}
                 setTab={navigateTab}
-                badges={{ validades: urgentCount, carteira: criticalCompanies }}
+                badges={{
+                  validades: urgentCount,
+                  carteira: criticalCompanies,
+                  mural: board.unread.length,
+                }}
               />
             </nav>
             <WorkspaceActions role={role} />
@@ -1654,6 +1669,25 @@ export function Workspace() {
                 onClick={() => setActivityWarning(null)}
               >
                 <X />
+              </Button>
+            </div>
+          )}
+          {tab === "dashboard" && importantUnread.length > 0 && (
+            <div className="board-alert mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4">
+              <span className="flex min-w-0 items-center gap-3">
+                <Megaphone className="size-5 shrink-0" aria-hidden="true" />
+                <span className="min-w-0">
+                  <strong className="block truncate text-sm font-semibold">
+                    {importantUnread[0].title}
+                  </strong>
+                  <span className="block text-xs text-muted-foreground">
+                    Recado importante de {importantUnread[0].author_name || "TiNutri"}
+                    {importantUnread.length > 1 ? ` e mais ${importantUnread.length - 1}` : ""}
+                  </span>
+                </span>
+              </span>
+              <Button variant="outline" onClick={() => navigateTab("mural")}>
+                Ler no mural
               </Button>
             </div>
           )}
@@ -2270,6 +2304,15 @@ export function Workspace() {
                 focusedId={focusedEntityId}
               />
             )}
+            {tab === "mural" && (
+              <BoardPanel
+                board={board}
+                role={role}
+                userId={userId}
+                companies={activeClients.map((item) => ({ id: item.id, name: item.name }))}
+                focusCompany={showCompanyPicker ? company : ""}
+              />
+            )}
             {tab === "history" && (
               <HistoryPanel
                 embedded
@@ -2292,6 +2335,7 @@ export function Workspace() {
         tabs={availableTabs}
         tab={tab}
         urgent={urgentCount}
+        menuBadge={board.unread.length}
         menuOpen={menuOpen}
         onNavigate={navigateTab}
         onMenu={() => setMenuOpen(true)}
@@ -2382,6 +2426,7 @@ const navItems = [
   { id: "team", label: "Colaboradores", icon: Users },
   { id: "validades", label: "Etiquetas", icon: Printer },
   { id: "acompanhamento", label: "Acompanhamento", icon: ClipboardList },
+  { id: "mural", label: "Mural", icon: Megaphone },
   { id: "access", label: "Equipe e acessos", icon: UserCog },
   { id: "settings", label: "Configurações", icon: Settings2 },
 ] as const;
@@ -2399,6 +2444,7 @@ function tabsFor(role: AppRole, permissions: Permissions): AppTab[] {
   if (staff) tabs.push("acompanhamento");
   if (permissions.ver_historico) tabs.push("history");
   if (!staff && permissions.gerir_acessos) tabs.push("access");
+  tabs.push("mural");
   tabs.push("settings");
   return tabs;
 }
@@ -2408,6 +2454,7 @@ function MobileTabBar({
   tabs,
   tab,
   urgent,
+  menuBadge = 0,
   menuOpen,
   onNavigate,
   onMenu,
@@ -2415,6 +2462,8 @@ function MobileTabBar({
   tabs: AppTab[];
   tab: AppTab;
   urgent: number;
+  /** Recados não lidos: o mural fica no Menu, então o aviso vai no botão do Menu. */
+  menuBadge?: number;
   menuOpen: boolean;
   onNavigate: (id: AppTab) => void;
   onMenu: () => void;
@@ -2462,6 +2511,11 @@ function MobileTabBar({
       >
         <span className="mobile-tab__icon">
           <Menu aria-hidden="true" />
+          {menuBadge > 0 && (
+            <span className="mobile-tab__badge" aria-label={`${menuBadge} recados não lidos`}>
+              {menuBadge > 99 ? "99+" : menuBadge}
+            </span>
+          )}
         </span>
         Menu
       </button>
@@ -2502,7 +2556,9 @@ function Nav({
               aria-label={
                 item.id === "carteira"
                   ? `${badges[item.id]} empresas em situação crítica`
-                  : `${badges[item.id]} vencidas ou vencendo hoje`
+                  : item.id === "mural"
+                    ? `${badges[item.id]} recados não lidos`
+                    : `${badges[item.id]} vencidas ou vencendo hoje`
               }
             >
               {badges[item.id]! > 99 ? "99+" : badges[item.id]}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildDigest } from "../supabase/functions/_shared/digest.ts";
+import { buildBoardPush, buildDigest } from "../supabase/functions/_shared/digest.ts";
 
 test("vencida domina o título e abre a lista de vencidas", () => {
   const d = buildDigest({ expired: 2, today: 3, soon: 1, sample: ["Presunto", "Queijo"] });
@@ -35,4 +35,22 @@ test("nomes repetidos aparecem uma vez", () => {
     sample: ["Presunto", "Presunto ", "Presunto"],
   });
   assert.equal(d.body, "3 vencidas\nPresunto +2");
+});
+
+test("recado do mural abre o mural e encurta o texto longo", () => {
+  const d = buildBoardPush({
+    post_id: "p1",
+    title: "Carne moída",
+    body: "Aberta vale 24 horas.\n".repeat(20),
+    important: true,
+  });
+  assert.equal(d.title, "Recado importante: Carne moída");
+  assert.equal(d.url, "/?painel=mural");
+  assert.equal(d.tag, "tinutri-mural-p1");
+  assert.equal(d.urgent, true);
+  assert.ok(d.body.length <= 140 && d.body.endsWith("…"));
+  assert.equal(
+    buildBoardPush({ post_id: "p2", title: "Aviso", body: "Curto", important: false }).title,
+    "Novo recado: Aviso",
+  );
 });

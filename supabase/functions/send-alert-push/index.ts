@@ -4,7 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
-import { buildDigest } from "../_shared/digest.ts";
+import { buildBoardPush, buildDigest, type Digest } from "../_shared/digest.ts";
 
 const env = (name: string) => Deno.env.get(name) ?? "";
 
@@ -64,5 +64,41 @@ Deno.serve(async (request) => {
       }
     }
   }
-  return Response.json({ users: digests?.length ?? 0, sent, removed });
+  // Recados novos do mural (SQL 37). Sem o SQL, a função segue só com os avisos de validade.
+  let board = 0;
+  const { data: posts, error: boardError } = await db.rpc("claim_board_pushes");
+  if (!boardError) {
+    for (const post of (posts ?? []) as {
+      post_id: string;
+      title: string;
+      body: string;
+      important: boolean;
+      recipients: string[];
+    }[]) {
+      board += 1;
+      if (!post.recipients?.length) continue;
+      const payload: Digest = buildBoardPush(post);
+      const { data: subscriptions } = await db
+        .from("push_subscriptions")
+        .select("id,endpoint,p256dh,auth")
+        .in("user_id", post.recipients);
+      for (const sub of subscriptions ?? []) {
+        try {
+          await webpush.sendNotification(
+            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+            JSON.stringify(payload),
+            { TTL: 86400, urgency: post.important ? "high" : "normal" },
+          );
+          sent += 1;
+        } catch (failure) {
+          const status = (failure as { statusCode?: number }).statusCode;
+          if (status === 404 || status === 410) {
+            await db.from("push_subscriptions").delete().eq("id", sub.id);
+            removed += 1;
+          }
+        }
+      }
+    }
+  }
+  return Response.json({ users: digests?.length ?? 0, board, sent, removed });
 });

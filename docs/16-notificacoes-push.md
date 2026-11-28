@@ -45,3 +45,7 @@ Para pausar: `select cron.unschedule('tinutri-alertas-push');`
 ## Teste
 
 Ative os avisos no cabeçalho em um aparelho, tenha uma etiqueta ativa e impressa que vença hoje, e espere até 5 minutos. Para forçar um novo envio: `delete from alert_dispatches;` (reenvia tudo o que ainda estiver nos níveis).
+
+## Recados do mural (28/11/2026)
+
+A mesma função `send-alert-push`, na mesma chamada do `pg_cron`, também envia os recados novos do mural (SQL 37): chama `claim_board_pushes()`, que marca cada recado como avisado e devolve os destinatários, e manda "Novo recado" ou "Recado importante" com o começo do texto, abrindo `/?painel=mural`. Recado com mais de um dia não gera aviso. Requer publicar a função de novo depois de aplicar o SQL 37.

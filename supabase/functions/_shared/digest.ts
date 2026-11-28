@@ -31,3 +31,17 @@ export function buildDigest({ expired, today, soon, sample }: DigestInput): Dige
     url: `/?painel=validades&janela=${window}`,
   };
 }
+
+export type BoardPush = { post_id: string; title: string; body: string; important: boolean };
+
+/** Aviso de recado novo no mural: título curto, começo do texto e abertura direta no mural. */
+export function buildBoardPush({ post_id, title, body, important }: BoardPush): Digest {
+  const text = body.replace(/\s+/g, " ").trim();
+  return {
+    title: `${important ? "Recado importante" : "Novo recado"}: ${title}`,
+    body: text.length > 140 ? `${text.slice(0, 137)}…` : text,
+    urgent: important,
+    tag: `tinutri-mural-${post_id}`,
+    url: "/?painel=mural",
+  };
+}

@@ -15,6 +15,7 @@ import {
   LogOut,
   Menu,
   ArrowLeft,
+  Megaphone,
   RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -242,6 +243,13 @@ function AdminMaster() {
   );
   const actions = (
     <div className="workspace-sidebar-actions mt-5 space-y-2 border-t pt-4">
+      {/* O mural mora no app, onde o Master também publica para clientes e nutricionistas. */}
+      <Button asChild variant="ghost" className="workspace-nav-item h-11 w-full justify-start">
+        <a href="/?painel=mural">
+          <Megaphone />
+          Mural
+        </a>
+      </Button>
       <Button asChild variant="ghost" className="workspace-nav-item h-11 w-full justify-start">
         <Link to="/">
           <ArrowLeft />
