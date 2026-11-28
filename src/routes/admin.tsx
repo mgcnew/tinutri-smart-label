@@ -155,6 +155,7 @@ function AdminMaster() {
         const saved = loadCompanyFocus(user.id);
         if (saved && data.some((item) => item.id === saved))
           setContextState((current) => current || saved);
+        else if (saved) saveCompanyFocus(user.id, "");
       });
     return () => {
       alive = false;

@@ -634,6 +634,8 @@ export function Workspace() {
     const saved = loadCompanyFocus(userId);
     if (saved && activeClients.some((item) => item.id === saved))
       setCompany((current) => current || saved);
+    // Empresa guardada que foi apagada ou desativada: esquecida, para não filtrar por algo que não existe.
+    else if (saved) saveCompanyFocus(userId, "");
   }, [loading, userId, activeClients]);
   // A emissão acompanha a empresa em foco; com "Todas", a própria tela pede a empresa.
   useEffect(() => {

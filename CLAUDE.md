@@ -8,6 +8,8 @@ A `.env` local contém credenciais reais de Supabase e Asaas sandbox e chaves da
 
 Produção Asaas da conta do cliente permanece como etapa final. Sandbox não convida nem ativa usuários reais. Manter `CONTRACT_ACTIVATION_ENABLED=false` e a assinatura em sandbox até homologar. Uma única assinatura não permite pagamento. O comprovante próprio não é certificado ICP-Brasil.
 
+Em 28/11/2026 os dados de teste foram apagados a pedido do usuário: ficaram só a empresa Gran D Ouro e a conta Master. Cópia do que saiu (140 registros e 4 PDFs) em `integration-state.local/backup-2026-11-28/`. As travas `own_acceptance_guard` e `own_document_guard` foram desligadas só na transação da limpeza e conferidas ligadas (`O`) depois.
+
 Leitura complementar:
 
 1. `docs/30-asaas-producao-e-ativacao.md` — Asaas de produção e pagamento → ativação (26/10/2026), tudo desligado; SQL 29 aplicado e conferido em 26/10/2026. SQL 30 (QR com alérgenos, linha do tempo e conferências) aplicado em 26/10/2026. SQL 31 (painel da carteira e permissão `emitir`; nutricionista sem emitir/descartar por padrão) aplicado em 26/10/2026. SQL 32 (mover etiqueta pelo QR, regra A: validade nunca aumenta) aplicado em 26/10/2026.
