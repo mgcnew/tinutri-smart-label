@@ -38,6 +38,8 @@ export function BoardPanel({
   userId,
   companies,
   focusCompany,
+  view: chosenView,
+  onViewChange,
 }: {
   board: Board;
   role: string;
@@ -45,10 +47,14 @@ export function BoardPanel({
   /** Empresas que quem escreve pode escolher: a carteira da nutricionista ou todas, para o Master. */
   companies: Company[];
   focusCompany: string;
+  /** Recebidos ou Enviados, escolhido no submenu do Mural (nutricionista). */
+  view?: "recebidos" | "enviados";
+  onViewChange?: (view: "recebidos" | "enviados") => void;
 }) {
   const master = role === "admin_master";
   const author = master || role === "nutricionista";
-  const [view, setView] = useState<"recebidos" | "enviados">(master ? "enviados" : "recebidos");
+  // O Master só publica; quem não escreve só recebe.
+  const view = master ? "enviados" : author ? (chosenView ?? "recebidos") : "recebidos";
   const [editing, setEditing] = useState<BoardPost | null | undefined>(undefined);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -107,7 +113,13 @@ export function BoardPanel({
   return (
     <section className="board-page space-y-6">
       <PageHeader
-        title="Mural"
+        title={
+          author && !master
+            ? view === "enviados"
+              ? "Recados enviados"
+              : "Recados recebidos"
+            : "Mural"
+        }
         description={
           master
             ? "Recados para empresas, para todos os clientes ou para as nutricionistas."
@@ -133,29 +145,6 @@ export function BoardPanel({
         </p>
       ) : (
         <>
-          {author && !master && (
-            <div role="tablist" aria-label="Recados" className="flex gap-2 border-b pb-3">
-              {(
-                [
-                  [
-                    "recebidos",
-                    `Recebidos${board.unread.length ? ` (${board.unread.length})` : ""}`,
-                  ],
-                  ["enviados", "Enviados"],
-                ] as const
-              ).map(([id, label]) => (
-                <Button
-                  key={id}
-                  role="tab"
-                  aria-selected={view === id}
-                  variant={view === id ? "default" : "ghost"}
-                  onClick={() => setView(id)}
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
-          )}
           {error && (
             <p role="alert" className="clients-error">
               {error}
@@ -348,7 +337,7 @@ export function BoardPanel({
           onClose={() => setEditing(undefined)}
           onSaved={async (message) => {
             setEditing(undefined);
-            setView("enviados");
+            onViewChange?.("enviados");
             await board.reload();
             setNotice(message);
           }}

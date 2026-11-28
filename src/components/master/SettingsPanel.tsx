@@ -98,12 +98,7 @@ export function SettingsPanel() {
         title="Configurações"
         description="Dados da TiNutri usados automaticamente nos contratos e nos links de contratação."
       />
-      <div role="tablist" aria-label="Configurações" className="flex flex-wrap gap-2 border-b pb-3">
-        <Button id="settings-tab-empresa" role="tab" aria-selected aria-controls="settings-empresa">
-          Empresa
-        </Button>
-      </div>
-      <div role="tabpanel" id="settings-empresa" aria-labelledby="settings-tab-empresa">
+      <div>
         {loading ? (
           <PageLoading error={null} retry={() => undefined} />
         ) : (

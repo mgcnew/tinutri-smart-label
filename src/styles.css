@@ -847,6 +847,51 @@ input.company-fixed:focus-visible {
   border-radius: 2px;
   background: var(--brand-green);
 }
+/* Submenus do menu lateral: um nível, com recuo e fio à esquerda; o grupo da página atual fica em verde. */
+.sidebar-group > .relative > .workspace-nav-item {
+  padding-right: 44px;
+}
+.workspace-nav-item[data-ancestor] {
+  color: var(--brand-ink);
+  font-weight: 600;
+}
+.sidebar-group-toggle {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--ink-soft);
+  transform: translateY(-50%);
+}
+.sidebar-group-toggle:hover {
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+.sidebar-group-toggle svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.15s;
+}
+.sidebar-group-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.sidebar-subnav {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 6px 21px;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+}
+.workspace-subnav-item {
+  font-size: 13px;
+}
+.workspace-subnav-item[aria-current="page"]::before {
+  left: -11px;
+}
 .workspace-tabs {
   display: flex;
   gap: 4px;

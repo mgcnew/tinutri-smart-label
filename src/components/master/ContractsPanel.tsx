@@ -25,7 +25,10 @@ export function ContractsPanel({
   initialClient = "",
   onClientChange,
   revision,
+  part = "minutas",
 }: {
+  /** Subpágina de Contratos: minutas ou o acompanhamento dos pagamentos no Asaas. */
+  part?: "minutas" | "pagamentos";
   initialClient?: string;
   /** Empresa em foco no topo: o filtro de empresa desta tela passa a trocá-la. */
   onClientChange?: (id: string) => void;
@@ -93,6 +96,16 @@ export function ContractsPanel({
     [client, status, term],
   );
   const listing = usePaginatedQuery(JSON.stringify([client, status, term]), load, revision);
+  if (part === "pagamentos")
+    return (
+      <section className="space-y-6">
+        <Heading
+          title="Pagamentos"
+          description="Retornos do Asaas sobre as contratações por link. Retome aqui uma conferência interrompida."
+        />
+        <PaymentNotifications defaultOpen />
+      </section>
+    );
   return (
     <section className="space-y-6">
       <Heading
@@ -105,7 +118,6 @@ export function ContractsPanel({
           </Button>
         }
       />
-      <PaymentNotifications />
       <div className="clients-toolbar grid items-end gap-4 rounded-2xl border bg-card p-4 md:grid-cols-3">
         <RemoteSelect label="Empresa" value={client} onChange={setClient} />
         <Field label="Título">

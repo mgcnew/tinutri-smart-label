@@ -19,8 +19,9 @@ const when = (value: string) =>
     timeStyle: "short",
     timeZone: "America/Sao_Paulo",
   }).format(new Date(value));
-export function PaymentNotifications() {
-  const [open, setOpen] = useState(false);
+/** `defaultOpen`: na subpágina Contratos → Pagamentos a lista já abre. */
+export function PaymentNotifications({ defaultOpen = false }: { defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   const [page, setPage] = useState(0);
   const [listing, setListing] = useState<Awaited<ReturnType<typeof api.list>> | null>(null);
   const [loading, setLoading] = useState(false);

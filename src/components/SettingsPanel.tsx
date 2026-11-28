@@ -1,22 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { PageHeader } from "@/components/PageHeader";
-import {
-  BellRing,
-  CircleUser,
-  Moon,
-  Palette,
-  Printer,
-  Smartphone,
-  Sun,
-  Volume2,
-} from "lucide-react";
+import { SETTINGS_TABS, type SettingsTab } from "@/lib/settings-tabs";
+import { BellRing, Moon, Printer, Smartphone, Sun, Volume2 } from "lucide-react";
 
 import { usePush } from "@/components/AlertCenter";
 import { NetworkPrinterSetup } from "@/components/NetworkPrinterSetup";
 import { Button } from "@/components/ui/button";
 import { SwitchVisual } from "@/components/ui/switch";
 import { SystemSelect } from "@/components/ui/system-select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useAlertSound } from "@/hooks/use-alert-sound";
 import { useTheme } from "@/hooks/use-theme";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,8 +20,7 @@ import {
   type PrinterSettings,
 } from "@/lib/printer-settings";
 
-export type SettingsTab = "aparencia" | "alertas" | "impressao" | "conta";
-export const SETTINGS_TABS: SettingsTab[] = ["aparencia", "alertas", "impressao", "conta"];
+export type { SettingsTab };
 
 type ClientOption = { id: string; name: string };
 
@@ -440,34 +431,14 @@ function AccountTab({
   );
 }
 
-const TAB_META: { id: SettingsTab; label: string; icon: ReactNode }[] = [
-  { id: "aparencia", label: "Aparência", icon: <Palette /> },
-  { id: "alertas", label: "Alertas", icon: <BellRing /> },
-  { id: "impressao", label: "Impressão", icon: <Printer /> },
-  { id: "conta", label: "Conta", icon: <CircleUser /> },
-];
-
 export function SettingsPanel(props: Props) {
   const { tab, onTabChange } = props;
+  // A seção vem do submenu de Configurações no menu lateral; a página mostra só ela.
+  const section = SETTINGS_TABS.find((item) => item.id === tab) ?? SETTINGS_TABS[0];
   return (
     <section className="settings-page space-y-6">
-      <PageHeader
-        title="Configurações"
-        description="Tema, alertas, impressora e conta, organizados por assunto."
-      />
+      <PageHeader title={section.label} description={section.description} />
       <Tabs value={tab} onValueChange={(value) => onTabChange(value as SettingsTab)}>
-        <TabsList className="thin-scroll h-auto w-full justify-start gap-1 overflow-x-auto p-1 sm:w-auto">
-          {TAB_META.map((item) => (
-            <TabsTrigger
-              key={item.id}
-              value={item.id}
-              className="min-h-11 gap-2 px-4 [&_svg]:size-4 [&_svg]:shrink-0"
-            >
-              {item.icon}
-              {item.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
         <div className="mt-5 max-w-3xl">
           <TabsContent value="aparencia" className="mt-0">
             <AppearanceTab />

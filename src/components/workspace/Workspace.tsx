@@ -1,4 +1,6 @@
 import { LabelWorkspaceNav } from "@/components/LabelWorkspaceNav";
+import { SidebarNav, type SidebarEntry } from "@/components/SidebarNav";
+import { SETTINGS_TABS, isSettingsTab } from "@/lib/settings-tabs";
 import { PageHeader } from "@/components/PageHeader";
 import { SystemDate } from "@/components/ui/system-date";
 import { FixedCompany } from "@/components/FixedCompany";
@@ -267,6 +269,7 @@ export function Workspace() {
   const [activityWarning, setActivityWarning] = useState<string | null>(null);
   const [tab, setTab] = useState<AppTab>("dashboard");
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("aparencia");
+  const [boardView, setBoardView] = useState<"recebidos" | "enviados">("recebidos");
   const accessScope =
     role === "admin_master"
       ? null
@@ -743,6 +746,13 @@ export function Workspace() {
       return;
     }
     setTab(requested.painel);
+    if (requested.painel === "settings" && isSettingsTab(requested.aba))
+      setSettingsTab(requested.aba);
+    if (
+      requested.painel === "mural" &&
+      (requested.aba === "recebidos" || requested.aba === "enviados")
+    )
+      setBoardView(requested.aba);
     setValidityWindow(requested.janela ?? "all");
     setFocusedEntityId(requested.registro ?? null);
     if (requested.empresa) {
@@ -907,6 +917,74 @@ export function Workspace() {
     if (nextTab === "validades") setValidityWindow("all");
     setTab(nextTab);
   };
+  // Menu lateral: Etiquetas, Configurações e (para a nutricionista) Mural abrem submenus.
+  const labelSteps = (
+    [
+      ["emit", "Emitir"],
+      ["validades", "Validades (PVPS)"],
+      ["history", "Histórico"],
+    ] as const
+  ).filter(([id]) => availableTabs.includes(id));
+  const navEntries: SidebarEntry[] = navItems
+    .filter((item) => availableTabs.includes(item.id))
+    .map((item) => {
+      const entry: SidebarEntry = {
+        id: item.id,
+        label: item.label,
+        icon: item.icon,
+        selected: tab === item.id || (item.id === "validades" && isLabelTab(tab)),
+        onSelect: () => navigateTab(item.id),
+      };
+      if (item.id === "validades") {
+        entry.onSelect = () => navigateTab(labelSteps[0]?.[0] ?? "validades");
+        entry.badge = { count: urgentCount, label: `${urgentCount} vencidas ou vencendo hoje` };
+        entry.children = labelSteps.map(([id, label]) => ({
+          id,
+          label,
+          selected: tab === id,
+          onSelect: () => navigateTab(id),
+        }));
+      }
+      if (item.id === "carteira")
+        entry.badge = {
+          count: criticalCompanies,
+          label: `${criticalCompanies} empresas em situação crítica`,
+        };
+      if (item.id === "settings")
+        entry.children = SETTINGS_TABS.map((section) => ({
+          id: section.id,
+          label: section.label,
+          selected: tab === "settings" && settingsTab === section.id,
+          onSelect: () => {
+            setSettingsTab(section.id);
+            navigateTab("settings");
+          },
+        }));
+      if (item.id === "mural") {
+        const unread = {
+          count: board.unread.length,
+          label: `${board.unread.length} recados não lidos`,
+        };
+        entry.badge = unread;
+        if (role === "nutricionista")
+          entry.children = (
+            [
+              ["recebidos", "Recebidos", unread],
+              ["enviados", "Enviados", undefined],
+            ] as const
+          ).map(([id, label, badge]) => ({
+            id,
+            label,
+            badge,
+            selected: tab === "mural" && boardView === id,
+            onSelect: () => {
+              setBoardView(id);
+              navigateTab("mural");
+            },
+          }));
+      }
+      return entry;
+    });
   const canOpenAuditEntity =
     detailAction?.entity_id &&
     role !== "operator" &&
@@ -1551,17 +1629,7 @@ export function Workspace() {
                   aria-label="Menu principal"
                   className="thin-scroll mt-6 min-h-0 flex-1 space-y-2 thin-scroll overflow-y-auto"
                 >
-                  <Nav
-                    tabs={availableTabs}
-                    tab={tab}
-                    setTab={navigateTab}
-                    badges={{
-                      validades: urgentCount,
-                      carteira: criticalCompanies,
-                      mural: board.unread.length,
-                    }}
-                    closeOnSelect
-                  />
+                  <SidebarNav entries={navEntries} inSheet />
                 </nav>
                 <WorkspaceActions role={role} closeOnSelect />
               </SheetContent>
@@ -1595,16 +1663,7 @@ export function Workspace() {
               aria-label="Menu principal"
               className="thin-scroll min-h-0 flex-1 space-y-2 thin-scroll overflow-y-auto"
             >
-              <Nav
-                tabs={availableTabs}
-                tab={tab}
-                setTab={navigateTab}
-                badges={{
-                  validades: urgentCount,
-                  carteira: criticalCompanies,
-                  mural: board.unread.length,
-                }}
-              />
+              <SidebarNav entries={navEntries} />
             </nav>
             <WorkspaceActions role={role} />
           </div>
@@ -1715,9 +1774,7 @@ export function Workspace() {
               }}
             />
           )}
-          {isLabelTab(tab) && (
-            <LabelWorkspaceNav tab={tab} allowed={availableTabs} onNavigate={navigateTab} />
-          )}
+          {isLabelTab(tab) && <LabelWorkspaceNav tab={tab} />}
           {tab === "emit" && (
             <section className="emission-page space-y-6">
               <EmissionPrinterPicker
@@ -2311,6 +2368,8 @@ export function Workspace() {
                 userId={userId}
                 companies={activeClients.map((item) => ({ id: item.id, name: item.name }))}
                 focusCompany={showCompanyPicker ? company : ""}
+                view={boardView}
+                onViewChange={setBoardView}
               />
             )}
             {tab === "history" && (
@@ -2522,60 +2581,6 @@ function MobileTabBar({
     </nav>
   );
 }
-function Nav({
-  tabs,
-  tab,
-  setTab,
-  badges = {},
-  closeOnSelect = false,
-}: {
-  tabs: AppTab[];
-  tab: AppTab;
-  setTab: (id: AppTab) => void;
-  badges?: Partial<Record<AppTab, number>>;
-  closeOnSelect?: boolean;
-}) {
-  const allowed = new Set<AppTab>(tabs);
-  return navItems
-    .filter((item) => allowed.has(item.id))
-    .map((item) => {
-      const selected = tab === item.id || (item.id === "validades" && isLabelTab(tab));
-      const control = (
-        <Button
-          key={item.id}
-          variant={selected ? "secondary" : "ghost"}
-          className="workspace-nav-item h-11 w-full justify-start"
-          aria-current={selected ? "page" : undefined}
-          onClick={() => setTab(item.id)}
-        >
-          <item.icon />
-          {item.label}
-          {(badges[item.id] ?? 0) > 0 && (
-            <span
-              className="ml-auto rounded-full bg-destructive px-2 py-0.5 text-xs font-bold text-destructive-foreground"
-              aria-label={
-                item.id === "carteira"
-                  ? `${badges[item.id]} empresas em situação crítica`
-                  : item.id === "mural"
-                    ? `${badges[item.id]} recados não lidos`
-                    : `${badges[item.id]} vencidas ou vencendo hoje`
-              }
-            >
-              {badges[item.id]! > 99 ? "99+" : badges[item.id]}
-            </span>
-          )}
-        </Button>
-      );
-      return closeOnSelect ? (
-        <SheetClose asChild key={item.id}>
-          {control}
-        </SheetClose>
-      ) : (
-        control
-      );
-    });
-}
-
 const ROLE_LABEL: Record<AppRole, string> = {
   admin_master: "Admin Master TiNutri",
   nutricionista: "Nutricionista",

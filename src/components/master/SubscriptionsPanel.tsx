@@ -30,7 +30,10 @@ export function SubscriptionsPanel({
   onPricesSaved,
   onEquipmentSaved,
   onContracts,
+  part = "assinaturas",
 }: {
+  /** Subpágina de Empresas: lista de assinaturas, tabela de preços ou catálogo de impressoras. */
+  part?: "assinaturas" | "planos" | "impressoras";
   revision: number;
   onSaved: (before: SubscriptionCompany, after: SubscriptionChange) => Promise<void>;
   onPricesSaved: (before: BillingPrices, after: BillingPrices) => Promise<void>;
@@ -75,141 +78,157 @@ export function SubscriptionsPanel({
   const listing = usePaginatedQuery(JSON.stringify([term, status]), load, revision);
   return (
     <section className="space-y-6">
-      <BillingPricesCard
-        key={JSON.stringify(billing.prices)}
-        prices={billing.prices}
-        installed={billing.installed && !billing.loading && !billing.error}
-        onSaved={async (before, after) => {
-          await onPricesSaved(before, after);
-          billing.reload();
-        }}
-      />
-      {billing.error && <p className="text-sm text-destructive">{billing.error}</p>}
-      <EquipmentCatalogCard
-        models={equipment.models}
-        installed={equipment.installed && !equipment.loading && !equipment.error}
-        onSaved={async (before, after) => {
-          await onEquipmentSaved(before, after);
-          equipment.reload();
-        }}
-      />
-      {equipment.error && <p className="text-sm text-destructive">{equipment.error}</p>}
-      {notice && (
-        <p role="status" className="clients-notice flex items-center gap-2">
-          <CheckCircle2 className="size-4" />
-          {notice}
-        </p>
+      {part === "planos" && (
+        <>
+          <BillingPricesCard
+            key={JSON.stringify(billing.prices)}
+            prices={billing.prices}
+            installed={billing.installed && !billing.loading && !billing.error}
+            onSaved={async (before, after) => {
+              await onPricesSaved(before, after);
+              billing.reload();
+            }}
+          />
+          {billing.error && <p className="text-sm text-destructive">{billing.error}</p>}
+        </>
       )}
-      <div className="clients-toolbar grid gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-2">
-        <input
-          aria-label="Buscar assinatura por empresa"
-          placeholder="Buscar empresa ou CNPJ"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <SystemSelect
-          aria-label="Situação da assinatura"
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-        >
-          <option value="">Todas as situações comerciais</option>
-          {Object.entries(SUBSCRIPTION_STATUS).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </SystemSelect>
-      </div>
-      {listing.loading || listing.error ? (
-        <PageLoading error={listing.error} retry={listing.reload} />
-      ) : !listing.rows.length ? (
-        <p className="rounded-xl border p-8 text-center text-muted-foreground">
-          Nenhuma empresa encontrada para esses filtros.
-        </p>
-      ) : (
-        <div className="space-y-3">
-          {listing.rows.map((company) => {
-            const plan = billingPlan(company.plan, billing.prices, company.custom_monthly_cents);
-            return (
-              <article key={company.id} className="rounded-2xl border bg-card p-5">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <h2 className="card-title">{company.name}</h2>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {company.cnpj || "CNPJ não informado"}
-                    </p>
-                  </div>
-                  <span className="client-plan">
-                    {SUBSCRIPTION_STATUS[
-                      company.subscription_status as keyof typeof SUBSCRIPTION_STATUS
-                    ] ?? "Aguardando revisão"}
-                  </span>
-                </div>
-                <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-                  {[
-                    ["Plano", plan?.name ?? `${company.plan} (legado)`],
-                    [
-                      "Valor por ciclo",
-                      plan
-                        ? `${money(plan.totalCents)}${plan.negotiated ? " · negociado" : ""}`
-                        : "Revisar plano",
-                    ],
-                    ["Adesão", displayDate(company.subscription_started_on)],
-                    [
-                      "Impressora",
-                      company.equipment_mode === "nenhum" || equipment.loading
-                        ? equipmentSummary(null)
-                        : (() => {
-                            const offer = equipmentOffer(company, equipment.models);
-                            return offer ? equipmentSummary(offer) : "Revisar impressora";
-                          })(),
-                    ],
-                  ].map(([label, value]) => (
-                    <div key={label}>
-                      <dt className="text-xs text-muted-foreground">{label}</dt>
-                      <dd className="mt-1 font-medium">{value}</dd>
+      {part === "impressoras" && (
+        <>
+          <EquipmentCatalogCard
+            models={equipment.models}
+            installed={equipment.installed && !equipment.loading && !equipment.error}
+            onSaved={async (before, after) => {
+              await onEquipmentSaved(before, after);
+              equipment.reload();
+            }}
+          />
+          {equipment.error && <p className="text-sm text-destructive">{equipment.error}</p>}
+        </>
+      )}
+      {part === "assinaturas" && (
+        <>
+          {notice && (
+            <p role="status" className="clients-notice flex items-center gap-2">
+              <CheckCircle2 className="size-4" />
+              {notice}
+            </p>
+          )}
+          <div className="clients-toolbar grid gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-2">
+            <input
+              aria-label="Buscar assinatura por empresa"
+              placeholder="Buscar empresa ou CNPJ"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <SystemSelect
+              aria-label="Situação da assinatura"
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+            >
+              <option value="">Todas as situações comerciais</option>
+              {Object.entries(SUBSCRIPTION_STATUS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </SystemSelect>
+          </div>
+          {listing.loading || listing.error ? (
+            <PageLoading error={listing.error} retry={listing.reload} />
+          ) : !listing.rows.length ? (
+            <p className="rounded-xl border p-8 text-center text-muted-foreground">
+              Nenhuma empresa encontrada para esses filtros.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {listing.rows.map((company) => {
+                const plan = billingPlan(
+                  company.plan,
+                  billing.prices,
+                  company.custom_monthly_cents,
+                );
+                return (
+                  <article key={company.id} className="rounded-2xl border bg-card p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div>
+                        <h2 className="card-title">{company.name}</h2>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {company.cnpj || "CNPJ não informado"}
+                        </p>
+                      </div>
+                      <span className="client-plan">
+                        {SUBSCRIPTION_STATUS[
+                          company.subscription_status as keyof typeof SUBSCRIPTION_STATUS
+                        ] ?? "Aguardando revisão"}
+                      </span>
                     </div>
-                  ))}
-                </dl>
-                <div className="mt-5 flex flex-wrap gap-2 border-t pt-4">
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setNotice("");
-                      setEditing(company);
-                    }}
-                  >
-                    Gerenciar assinatura
-                  </Button>
-                  <Button variant="ghost" onClick={() => onContracts(company.id)}>
-                    Ver contratos
-                  </Button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                    <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                      {[
+                        ["Plano", plan?.name ?? `${company.plan} (legado)`],
+                        [
+                          "Valor por ciclo",
+                          plan
+                            ? `${money(plan.totalCents)}${plan.negotiated ? " · negociado" : ""}`
+                            : "Revisar plano",
+                        ],
+                        ["Adesão", displayDate(company.subscription_started_on)],
+                        [
+                          "Impressora",
+                          company.equipment_mode === "nenhum" || equipment.loading
+                            ? equipmentSummary(null)
+                            : (() => {
+                                const offer = equipmentOffer(company, equipment.models);
+                                return offer ? equipmentSummary(offer) : "Revisar impressora";
+                              })(),
+                        ],
+                      ].map(([label, value]) => (
+                        <div key={label}>
+                          <dt className="text-xs text-muted-foreground">{label}</dt>
+                          <dd className="mt-1 font-medium">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <div className="mt-5 flex flex-wrap gap-2 border-t pt-4">
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setNotice("");
+                          setEditing(company);
+                        }}
+                      >
+                        Gerenciar assinatura
+                      </Button>
+                      <Button variant="ghost" onClick={() => onContracts(company.id)}>
+                        Ver contratos
+                      </Button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          {editing && (
+            <SubscriptionModal
+              company={editing}
+              prices={billing.prices}
+              models={equipment.models}
+              onClose={() => setEditing(null)}
+              onSaved={async (before, after) => {
+                await onSaved(before, after);
+                setNotice("Assinatura atualizada.");
+              }}
+            />
+          )}
+          <PaginationControls
+            page={listing.page}
+            size={listing.size}
+            total={listing.total}
+            loading={listing.loading}
+            onPageChange={listing.setPage}
+            onSizeChange={listing.setSize}
+          />
+        </>
       )}
-      {editing && (
-        <SubscriptionModal
-          company={editing}
-          prices={billing.prices}
-          models={equipment.models}
-          onClose={() => setEditing(null)}
-          onSaved={async (before, after) => {
-            await onSaved(before, after);
-            setNotice("Assinatura atualizada.");
-          }}
-        />
-      )}
-      <PaginationControls
-        page={listing.page}
-        size={listing.size}
-        total={listing.total}
-        loading={listing.loading}
-        onPageChange={listing.setPage}
-        onSizeChange={listing.setSize}
-      />
     </section>
   );
 }

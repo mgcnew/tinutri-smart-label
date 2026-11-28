@@ -31,13 +31,18 @@ const uuid = (value: unknown) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
     ? value.toLowerCase()
     : undefined;
+/** Subpágina vinda do menu lateral (Configurações, Mural, Empresas, Contratos): só letras minúsculas. */
+const subpage = (value: unknown) =>
+  typeof value === "string" && /^[a-z]{3,20}$/.test(value) ? value : undefined;
 export function workspaceSearch(search: Record<string, unknown>): {
   empresa?: string;
   registro?: string;
   painel?: WorkspaceTab;
   janela?: (typeof windows)[number];
+  aba?: string;
 } {
   return {
+    aba: subpage(search.aba),
     empresa: uuid(search.empresa),
     registro: uuid(search.registro),
     painel: panels.includes(search.painel as WorkspaceTab)
@@ -66,8 +71,10 @@ const masterSections = [
 export function masterSearch(search: Record<string, unknown>): {
   secao?: (typeof masterSections)[number];
   empresa?: string;
+  aba?: string;
 } {
   return {
+    aba: subpage(search.aba),
     secao: masterSections.find((section) => section === search.secao),
     empresa: uuid(search.empresa),
   };

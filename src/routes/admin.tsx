@@ -38,6 +38,7 @@ import type { RecentAction } from "@/lib/dashboard";
 import logo from "@/assets/tinutri-mark.webp";
 import { UserAvatar } from "@/components/UserAvatar";
 import { CompanyPicker } from "@/components/CompanyPicker";
+import { SidebarNav, type SidebarEntry } from "@/components/SidebarNav";
 import { loadCompanyFocus, saveCompanyFocus } from "@/lib/company-focus";
 export const Route = createFileRoute("/admin")({
   validateSearch: masterSearch,
@@ -55,13 +56,36 @@ const sections = [
   { id: "configuracoes", name: "Configurações", icon: Settings },
 ] as const;
 type Section = (typeof sections)[number]["id"];
+// Subpáginas que antes eram abas dentro das páginas; agora ficam no menu lateral.
+const COMPANY_VIEWS = [
+  ["cadastro", "Cadastro e acessos", "Cadastros, acessos e responsáveis de cada empresa."],
+  [
+    "assinaturas",
+    "Assinaturas",
+    "Plano, situação comercial, valor negociado e impressora de cada empresa.",
+  ],
+  ["planos", "Planos e valores", "Tabela de preços usada nos contratos novos."],
+  ["impressoras", "Impressoras", "Catálogo de impressoras para comodato ou venda junto do plano."],
+] as const;
+type CompanyView = (typeof COMPANY_VIEWS)[number][0];
+const isCompanyView = (value: unknown): value is CompanyView =>
+  COMPANY_VIEWS.some(([id]) => id === value);
+const CONTRACT_VIEWS = [
+  ["minutas", "Minutas"],
+  ["pagamentos", "Pagamentos"],
+] as const;
+type ContractView = (typeof CONTRACT_VIEWS)[number][0];
 function AdminMaster() {
   const entry = Route.useSearch();
   const [gate, setGate] = useState<"loading" | "authorized" | "denied" | "error">("loading");
   const [user, setUser] = useState({ id: "", name: "" });
   const [tab, setTab] = useState<Section>(entry.secao ?? "visao");
-  const [companyView, setCompanyView] = useState<"cadastro" | "assinaturas">("cadastro");
-  const [subscriptionsVisited, setSubscriptionsVisited] = useState(false);
+  const [companyView, setCompanyView] = useState<CompanyView>(
+    isCompanyView(entry.aba) ? entry.aba : "cadastro",
+  );
+  const [contractView, setContractView] = useState<ContractView>(
+    entry.aba === "pagamentos" ? "pagamentos" : "minutas",
+  );
   const [revision, setRevision] = useState(0);
   const [drawer, setDrawer] = useState(false);
   const [report, setReport] = useState(false);
@@ -82,13 +106,15 @@ function AdminMaster() {
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     if (entry.secao) setTab(entry.secao);
+    if (isCompanyView(entry.aba)) setCompanyView(entry.aba);
+    if (entry.aba === "minutas" || entry.aba === "pagamentos") setContractView(entry.aba);
     if (entry.empresa) {
       setTab("empresas");
       setCompanyView("cadastro");
       setCompanyFilter("all");
       setFocusedCompany(entry.empresa);
     }
-  }, [entry.secao, entry.empresa]);
+  }, [entry.secao, entry.empresa, entry.aba]);
   useEffect(() => {
     let alive = true;
     const controller = new AbortController();
@@ -222,23 +248,42 @@ function AdminMaster() {
       setLogoutBusy(false);
     }
   };
-  const menu = (
+  const entries: SidebarEntry[] = sections.map((item) => {
+    const entry: SidebarEntry = {
+      id: item.id,
+      label: item.name,
+      icon: item.icon,
+      selected: tab === item.id,
+      onSelect: () => navigate(item.id),
+    };
+    if (item.id === "empresas")
+      entry.children = COMPANY_VIEWS.map(([id, label]) => ({
+        id,
+        label,
+        selected: tab === "empresas" && companyView === id,
+        onSelect: () => {
+          setCompanyView(id);
+          navigate("empresas");
+        },
+      }));
+    if (item.id === "contratos")
+      entry.children = CONTRACT_VIEWS.map(([id, label]) => ({
+        id,
+        label,
+        selected: tab === "contratos" && contractView === id,
+        onSelect: () => {
+          setContractView(id);
+          navigate("contratos");
+        },
+      }));
+    return entry;
+  });
+  const menu = (inSheet: boolean) => (
     <nav
       aria-label="Seções da Área Master"
       className="min-h-0 flex-1 space-y-2 thin-scroll overflow-y-auto"
     >
-      {sections.map((item) => (
-        <Button
-          key={item.id}
-          variant="ghost"
-          aria-current={tab === item.id ? "page" : undefined}
-          className="workspace-nav-item h-11 w-full justify-start"
-          onClick={() => navigate(item.id)}
-        >
-          <item.icon />
-          {item.name}
-        </Button>
-      ))}
+      <SidebarNav entries={entries} inSheet={inSheet} />
     </nav>
   );
   const actions = (
@@ -308,7 +353,7 @@ function AdminMaster() {
                 <SheetHeader className="mb-5 border-b pb-5 text-left">
                   <SheetTitle>Gestão TiNutri</SheetTitle>
                 </SheetHeader>
-                {menu}
+                {menu(true)}
                 {actions}
               </SheetContent>
             </Sheet>
@@ -346,7 +391,7 @@ function AdminMaster() {
       <div className="workspace-layout flex">
         <aside className="workspace-sidebar hidden w-60 shrink-0 lg:block">
           <div className="workspace-sidebar-content flex flex-col">
-            {menu}
+            {menu(false)}
             {actions}
           </div>
         </aside>
@@ -383,57 +428,10 @@ function AdminMaster() {
           {tab === "empresas" && (
             <section className="space-y-6">
               <Heading
-                title="Empresas"
-                description="Cadastros, acessos e assinaturas dos seus clientes em um só lugar."
+                title={COMPANY_VIEWS.find(([id]) => id === companyView)?.[1] ?? "Empresas"}
+                description={COMPANY_VIEWS.find(([id]) => id === companyView)?.[2] ?? ""}
               />
-              <div
-                role="tablist"
-                aria-label="Gestão de empresas"
-                onKeyDown={(event) => {
-                  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-                  event.preventDefault();
-                  const next =
-                    event.key === "Home"
-                      ? "cadastro"
-                      : event.key === "End"
-                        ? "assinaturas"
-                        : companyView === "cadastro"
-                          ? "assinaturas"
-                          : "cadastro";
-                  document.getElementById(`company-tab-${next}`)?.click();
-                  document.getElementById(`company-tab-${next}`)?.focus();
-                }}
-                className="flex flex-wrap gap-2 border-b pb-3"
-              >
-                {(
-                  [
-                    ["cadastro", "Cadastro e acessos"],
-                    ["assinaturas", "Assinaturas"],
-                  ] as const
-                ).map(([id, label]) => (
-                  <Button
-                    key={id}
-                    id={`company-tab-${id}`}
-                    role="tab"
-                    tabIndex={companyView === id ? 0 : -1}
-                    aria-selected={companyView === id}
-                    aria-controls={`company-panel-${id}`}
-                    variant={companyView === id ? "default" : "ghost"}
-                    onClick={() => {
-                      setCompanyView(id);
-                      if (id === "assinaturas") setSubscriptionsVisited(true);
-                    }}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
-              <div
-                role="tabpanel"
-                id="company-panel-cadastro"
-                aria-labelledby="company-tab-cadastro"
-                hidden={companyView !== "cadastro"}
-              >
+              {companyView === "cadastro" ? (
                 <ClientsPanel
                   embedded
                   master
@@ -446,73 +444,67 @@ function AdminMaster() {
                   onInspect={inspect}
                   recordActivity={activity}
                 />
-              </div>
-              <div
-                role="tabpanel"
-                id="company-panel-assinaturas"
-                aria-labelledby="company-tab-assinaturas"
-                hidden={companyView !== "assinaturas"}
-              >
-                {subscriptionsVisited && (
-                  <SubscriptionsPanel
-                    revision={revision}
-                    onSaved={async (before, after) => {
-                      await activity(
-                        "assinatura_atualizada",
-                        before.id,
-                        "client",
-                        before.id,
-                        before.name,
-                        {
-                          plan: before.plan,
-                          subscription_started_on: before.subscription_started_on,
-                          subscription_status: before.subscription_status,
-                          custom_monthly_cents: before.custom_monthly_cents,
-                          equipment_mode: before.equipment_mode,
-                          equipment_model_id: before.equipment_model_id,
-                          equipment_quantity: before.equipment_quantity,
-                          equipment_custom_cents: before.equipment_custom_cents,
-                          equipment_min_months: before.equipment_min_months,
-                        },
-                        after,
-                      );
-                      changed();
-                    }}
-                    onEquipmentSaved={async (before, after) => {
-                      await activity(
-                        before ? "impressora_atualizada" : "impressora_cadastrada",
-                        null,
-                        "equipment_models",
-                        after.id,
-                        after.name,
-                        before ?? {},
-                        after,
-                      );
-                      changed();
-                    }}
-                    onPricesSaved={async (before, after) => {
-                      await activity(
-                        "valores_mensalidade_atualizados",
-                        null,
-                        "billing_prices",
-                        user.id,
-                        "Tabela de preços",
-                        before,
-                        after,
-                      );
-                      changed();
-                    }}
-                    onContracts={(id) => {
-                      setContext(id);
-                      setTab("contratos");
-                    }}
-                  />
-                )}
-              </div>
+              ) : (
+                <SubscriptionsPanel
+                  part={companyView}
+                  revision={revision}
+                  onSaved={async (before, after) => {
+                    await activity(
+                      "assinatura_atualizada",
+                      before.id,
+                      "client",
+                      before.id,
+                      before.name,
+                      {
+                        plan: before.plan,
+                        subscription_started_on: before.subscription_started_on,
+                        subscription_status: before.subscription_status,
+                        custom_monthly_cents: before.custom_monthly_cents,
+                        equipment_mode: before.equipment_mode,
+                        equipment_model_id: before.equipment_model_id,
+                        equipment_quantity: before.equipment_quantity,
+                        equipment_custom_cents: before.equipment_custom_cents,
+                        equipment_min_months: before.equipment_min_months,
+                      },
+                      after,
+                    );
+                    changed();
+                  }}
+                  onEquipmentSaved={async (before, after) => {
+                    await activity(
+                      before ? "impressora_atualizada" : "impressora_cadastrada",
+                      null,
+                      "equipment_models",
+                      after.id,
+                      after.name,
+                      before ?? {},
+                      after,
+                    );
+                    changed();
+                  }}
+                  onPricesSaved={async (before, after) => {
+                    await activity(
+                      "valores_mensalidade_atualizados",
+                      null,
+                      "billing_prices",
+                      user.id,
+                      "Tabela de preços",
+                      before,
+                      after,
+                    );
+                    changed();
+                  }}
+                  onContracts={(id) => {
+                    setContext(id);
+                    setTab("contratos");
+                  }}
+                />
+              )}
             </section>
           )}
           {tab === "contratos" && (
             <ContractsPanel
+              part={contractView}
               initialClient={context}
               onClientChange={setContext}
               revision={revision}
