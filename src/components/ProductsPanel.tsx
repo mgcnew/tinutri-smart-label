@@ -34,7 +34,7 @@ import { CategoryInput } from "@/components/CategoryInput";
 import { categoryKey } from "@/lib/categories";
 import { supabase } from "@/integrations/supabase/client";
 import { useFocusedEntity } from "@/hooks/use-focused-entity";
-import { STORAGE_PRESETS } from "@/lib/label";
+import { LABEL_KINDS, type LabelKind, STORAGE_PRESETS } from "@/lib/label";
 import { ALLERGENS, allergenText, normalizeAllergens } from "@/lib/allergens";
 import { MAX_SHELF_DAYS, normalizeShelfByStorage } from "@/lib/shelf-life";
 import { useDebouncedValue, usePaginatedQuery } from "@/hooks/use-paginated-query";
@@ -47,6 +47,8 @@ type Product = {
   client_id: string;
   name: string;
   category: string;
+  label_kind: LabelKind;
+  storage_condition: string | null;
   shelf_life_days: number;
   requires_lot: boolean;
   requires_inspection: boolean;
@@ -80,6 +82,8 @@ const EMPTY = {
   client_id: "",
   name: "",
   category: "",
+  label_kind: "aberto" as LabelKind,
+  storage_condition: "",
   shelf_life_days: "3",
   requires_lot: false,
   requires_inspection: false,
@@ -214,6 +218,8 @@ export function ProductsPanel({
       client_id: product.client_id,
       name: product.name,
       category: product.category,
+      label_kind: product.label_kind ?? "aberto",
+      storage_condition: product.storage_condition ?? "",
       shelf_life_days: String(product.shelf_life_days),
       requires_lot: product.requires_lot,
       requires_inspection: product.requires_inspection,
@@ -274,6 +280,8 @@ export function ProductsPanel({
       client_id: form.client_id,
       name: form.name.trim(),
       category,
+      label_kind: form.label_kind,
+      storage_condition: form.storage_condition || null,
       shelf_life_days: days,
       requires_lot: form.requires_lot,
       requires_inspection: form.requires_inspection,
@@ -369,7 +377,17 @@ export function ProductsPanel({
           </>
         }
       />
-      <div className="clients-toolbar grid gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,220px)]">
+      <div
+        hidden={
+          !listing.loading &&
+          !listing.error &&
+          !listing.total &&
+          !hasFilters &&
+          !term &&
+          clients.length <= 1
+        }
+        className="clients-toolbar grid gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,220px)]"
+      >
         <div className="relative">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -423,20 +441,18 @@ export function ProductsPanel({
                 ? "Ajuste a pesquisa ou a empresa selecionada."
                 : "Cadastre os produtos e defina suas validades padrão."}
             </p>
-            <Button
-              variant="outline"
-              className="mt-5"
-              onClick={
-                hasFilters
-                  ? () => {
-                      setSearch("");
-                      setClientFilter("");
-                    }
-                  : startNew
-              }
-            >
-              {hasFilters ? "Limpar filtros" : "Cadastrar primeiro produto"}
-            </Button>
+            {hasFilters && (
+              <Button
+                variant="outline"
+                className="mt-5"
+                onClick={() => {
+                  setSearch("");
+                  setClientFilter("");
+                }}
+              >
+                Limpar filtros
+              </Button>
+            )}
           </div>
         ) : (
           filtered.map((product) => (
@@ -628,6 +644,36 @@ export function ProductsPanel({
                       value={form.shelf_life_days}
                       onChange={(event) => update("shelf_life_days", event.target.value)}
                     />
+                  </FormField>
+                  <FormField label="Tipo de etiqueta padrão">
+                    <SystemSelect
+                      value={form.label_kind}
+                      onChange={(e) => update("label_kind", e.target.value as LabelKind)}
+                    >
+                      {LABEL_KINDS.map((k) => (
+                        <option key={k.id} value={k.id}>
+                          {k.label}
+                        </option>
+                      ))}
+                    </SystemSelect>
+                  </FormField>
+                  <FormField label="Conservação padrão">
+                    <SystemSelect
+                      value={form.storage_condition}
+                      onChange={(e) => update("storage_condition", e.target.value)}
+                    >
+                      <option value="">Definir ao emitir</option>
+                      {Array.from(
+                        new Set([
+                          ...STORAGE_PRESETS,
+                          ...(form.storage_condition ? [form.storage_condition] : []),
+                        ]),
+                      ).map((value) => (
+                        <option key={value} value={value}>
+                          {value}
+                        </option>
+                      ))}
+                    </SystemSelect>
                   </FormField>
                 </FormSection>
                 <FormSection

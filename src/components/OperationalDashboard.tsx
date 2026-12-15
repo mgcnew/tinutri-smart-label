@@ -1,11 +1,9 @@
-import { SystemSelect } from "@/components/ui/system-select";
 import { useState } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
   AlertTriangle,
   ArrowRight,
-  CalendarClock,
   CheckCircle2,
   ChevronRight,
   Clock3,
@@ -20,7 +18,6 @@ import {
   EXPIRY_WINDOW_NAMES,
   expiryOf,
   expiryWindow,
-  productCount,
   remainingTime,
   type ExpiryWindow,
   type OperationalLabel,
@@ -71,7 +68,11 @@ export function OperationalDashboard({
     .sort((a, b) => expiryOf(a).getTime() - expiryOf(b).getTime());
   const recent = actions.filter((action) => !clientId || action.client_id === clientId).slice(0, 8);
   const selectedClient = clients.find((client) => client.id === clientId);
-  const windows = ["today", "three", "seven"] as const;
+  const windows = ["expired", "today", "three", "seven"] as const;
+  const periods = windows
+    .map((id) => ({ id, count: visible.filter((label) => expiryWindow(label, now) === id).length }))
+    .filter((item) => item.count > 0);
+  const showActivity = Boolean(actionsError || recent.length);
 
   return (
     <section className="operational-dashboard space-y-6" aria-label="Panorama da operação">
@@ -167,58 +168,7 @@ export function OperationalDashboard({
               </button>
             </div>
           )}
-          <div className="dashboard-section-label">
-            <h2>Controle de validades</h2>
-            <span>Próximos 7 dias</span>
-          </div>
-          <div className="dashboard-windows grid gap-3 sm:grid-cols-3" aria-busy={loading}>
-            {windows.map((window, index) => {
-              const items = visible.filter((label) => expiryWindow(label, now) === window);
-              // O tom de alerta só aparece quando há de fato algo vencendo hoje.
-              const urgentToday = index === 0 && items.length > 0;
-              return (
-                <button
-                  key={window}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => onWindow(window)}
-                  className={`dashboard-metric ${urgentToday ? "dashboard-metric-today" : ""} group min-w-0 rounded-2xl border bg-card p-5 text-left transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`grid size-9 place-items-center rounded-xl ${urgentToday ? "bg-[var(--warn-bg)] text-[var(--warn-ink)]" : index <= 1 ? "bg-secondary text-primary" : "bg-muted text-muted-foreground"}`}
-                    >
-                      <CalendarClock className="size-4" />
-                    </span>
-                    <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
-                  </div>
-                  <p className="mt-4 text-sm font-semibold">{EXPIRY_WINDOW_NAMES[window]}</p>
-                  <p className="dashboard-metric-value mt-2 text-4xl font-semibold tracking-tight">
-                    {loading ? (
-                      <span
-                        className="dashboard-skeleton inline-block h-10 w-12 rounded-md"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      productCount(items)
-                    )}
-                    <span className="dashboard-metric-unit ml-2 text-xs font-normal tracking-normal text-muted-foreground">
-                      produto{productCount(items) === 1 ? "" : "s"}
-                    </span>
-                  </p>
-                  <p className="dashboard-metric-note mt-2 text-xs text-muted-foreground">
-                    {loading
-                      ? "Consultando validades…"
-                      : `${items.length} etiqueta${items.length === 1 ? "" : "s"} para acompanhar`}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-          <p className="dashboard-count-note flex items-start gap-2 text-xs text-muted-foreground">
-            <CheckCircle2 className="size-4 shrink-0 text-primary" />
-            Etiquetas ativas com impressão confirmada, agrupadas por produto.
-          </p>
+
           {invalid.length > 0 && (
             <p role="alert" className="text-sm text-destructive">
               {invalid.length} etiqueta(s) sem validade válida. Confira os registros no histórico.
@@ -227,28 +177,39 @@ export function OperationalDashboard({
         </>
       )}
 
-      <div className="dashboard-pair grid items-start gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div
+        className={
+          showActivity ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]" : ""
+        }
+      >
         <section className="dashboard-panel min-w-0 rounded-2xl border bg-card">
           <div className="dashboard-panel-heading border-b p-5">
             <h2 className="font-display text-lg font-semibold">Prioridades de validade</h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              Vencidos e vencimentos dos próximos 7 dias, por ordem de urgência.
+              Etiquetas confirmadas · Vencidas e próximos 7 dias
             </p>
-            <label className="mt-4 block">
-              <span className="sr-only">Período das prioridades</span>
-              <SystemSelect
-                className="!rounded-lg !py-2 text-xs"
-                value={listWindow}
-                onChange={(event) => setListWindow(event.target.value as ExpiryWindow)}
+            {!loading && !labelsError && (periods.length > 1 || listWindow !== "all") && (
+              <div
+                className="mt-3 flex flex-wrap gap-2"
+                role="group"
+                aria-label="Filtrar prioridades"
               >
-                <option value="all">Todas as prioridades</option>
-                {(["expired", ...windows] as const).map((window) => (
-                  <option key={window} value={window}>
-                    {EXPIRY_WINDOW_NAMES[window]}
-                  </option>
+                {[
+                  { id: "all" as const, count: periods.reduce((sum, p) => sum + p.count, 0) },
+                  ...periods,
+                ].map(({ id, count }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={listWindow === id}
+                    className="min-h-11 rounded-xl border px-3 text-sm font-medium aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                    onClick={() => setListWindow(id)}
+                  >
+                    {id === "all" ? "Todas" : EXPIRY_WINDOW_NAMES[id]} · {count}
+                  </button>
                 ))}
-              </SystemSelect>
-            </label>
+              </div>
+            )}
           </div>
           <div className="dashboard-panel-body thin-scroll">
             {loading ? (
@@ -261,9 +222,11 @@ export function OperationalDashboard({
               <div className="p-8 text-center">
                 <CheckCircle2 className="mx-auto size-7 text-primary" />
                 <p className="mt-3 text-sm font-semibold">Nenhuma pendência neste período</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  As próximas etiquetas aparecerão aqui.
-                </p>
+                {listWindow !== "all" && (
+                  <Button variant="ghost" onClick={() => setListWindow("all")}>
+                    Ver outros períodos
+                  </Button>
+                )}
               </div>
             ) : (
               <div className="divide-y">
@@ -315,110 +278,113 @@ export function OperationalDashboard({
               className="w-full text-primary"
               onClick={() => onWindow(listWindow)}
             >
-              Ver todas as validades <ArrowRight />
+              {listWindow === "all" ? "Ver todas as validades" : "Abrir período em Validades"}{" "}
+              <ArrowRight />
             </Button>
           </div>
         </section>
 
-        <section className="dashboard-panel min-w-0 rounded-2xl border bg-card">
-          <div className="dashboard-panel-heading border-b p-5">
-            <h2 className="font-display text-lg font-semibold">Últimas ações</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Registros da equipe. Toque para ver os detalhes de cada ação.
-            </p>
-          </div>
-          <div className="dashboard-panel-body thin-scroll">
-            {loading ? (
-              <LoadingRows text="Consultando as ações…" />
-            ) : actionsError ? (
-              <div role="alert" className="p-6 text-sm">
-                <p className="font-semibold">Não foi possível consultar as ações</p>
-                <p className="mt-2 text-muted-foreground">{actionsError}</p>
-                <Button variant="outline" className="mt-4" onClick={reload}>
-                  Tentar novamente
+        {showActivity && (
+          <section className="dashboard-panel min-w-0 rounded-2xl border bg-card">
+            <div className="dashboard-panel-heading border-b p-5">
+              <h2 className="font-display text-lg font-semibold">Últimas ações</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Registros da equipe. Toque para ver os detalhes de cada ação.
+              </p>
+            </div>
+            <div className="dashboard-panel-body thin-scroll">
+              {loading ? (
+                <LoadingRows text="Consultando as ações…" />
+              ) : actionsError ? (
+                <div role="alert" className="p-6 text-sm">
+                  <p className="font-semibold">Não foi possível consultar as ações</p>
+                  <p className="mt-2 text-muted-foreground">{actionsError}</p>
+                  <Button variant="outline" className="mt-4" onClick={reload}>
+                    Tentar novamente
+                  </Button>
+                </div>
+              ) : !recent.length ? (
+                <div className="p-8 text-center">
+                  <History className="mx-auto size-7 text-muted-foreground" />
+                  <p className="mt-3 text-sm font-semibold">Nenhuma ação registrada ainda</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Confirmações, reimpressões e baixas aparecerão aqui.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y">
+                  {recent.map((action) => (
+                    <button
+                      type="button"
+                      key={action.id}
+                      onClick={() => onAction(action)}
+                      className="dashboard-row flex w-full gap-3 p-4 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    >
+                      <span
+                        className={`mt-1 grid size-8 shrink-0 place-items-center rounded-lg ${action.event_type === "falha_impressao" ? "bg-destructive/10 text-destructive" : "bg-secondary text-primary"}`}
+                      >
+                        {action.event_type === "falha_impressao" ? (
+                          <AlertTriangle className="size-4" />
+                        ) : (
+                          <History className="size-4" />
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm leading-relaxed">
+                          <strong>{action.user_name ?? "Usuário não identificado"}</strong>{" "}
+                          {EVENT_NAMES[action.event_type] ?? "registrou uma ação"}
+                          {action.label ? (
+                            <>
+                              {" "}
+                              de <strong>{action.label.product_name}</strong>
+                            </>
+                          ) : action.entity_name ? (
+                            <>
+                              {" "}
+                              <strong>{action.entity_name}</strong>
+                            </>
+                          ) : action.source === "activity" ? (
+                            ""
+                          ) : (
+                            " de uma etiqueta"
+                          )}
+                          .
+                        </span>
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {action.label?.client_name ??
+                            clients.find((client) => client.id === action.client_id)?.name ??
+                            "Estabelecimento"}
+                          {action.label?.lot_number ? ` · Lote ${action.label.lot_number}` : ""}
+                        </span>
+                        <time
+                          className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"
+                          dateTime={action.created_at}
+                        >
+                          <Clock3 className="size-3" />
+                          {format(new Date(action.created_at), "dd/MM/yyyy 'às' HH:mm", {
+                            locale: ptBR,
+                          })}
+                        </time>
+                      </span>
+                      <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {canViewHistory && (
+              <div className="border-t p-3">
+                <Button
+                  variant="ghost"
+                  className="w-full text-primary"
+                  onClick={() => onNavigate("history")}
+                >
+                  Ver histórico de etiquetas <ArrowRight />
                 </Button>
               </div>
-            ) : !recent.length ? (
-              <div className="p-8 text-center">
-                <History className="mx-auto size-7 text-muted-foreground" />
-                <p className="mt-3 text-sm font-semibold">Nenhuma ação registrada ainda</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Confirmações, reimpressões e baixas aparecerão aqui.
-                </p>
-              </div>
-            ) : (
-              <div className="divide-y">
-                {recent.map((action) => (
-                  <button
-                    type="button"
-                    key={action.id}
-                    onClick={() => onAction(action)}
-                    className="dashboard-row flex w-full gap-3 p-4 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  >
-                    <span
-                      className={`mt-1 grid size-8 shrink-0 place-items-center rounded-lg ${action.event_type === "falha_impressao" ? "bg-destructive/10 text-destructive" : "bg-secondary text-primary"}`}
-                    >
-                      {action.event_type === "falha_impressao" ? (
-                        <AlertTriangle className="size-4" />
-                      ) : (
-                        <History className="size-4" />
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm leading-relaxed">
-                        <strong>{action.user_name ?? "Usuário não identificado"}</strong>{" "}
-                        {EVENT_NAMES[action.event_type] ?? "registrou uma ação"}
-                        {action.label ? (
-                          <>
-                            {" "}
-                            de <strong>{action.label.product_name}</strong>
-                          </>
-                        ) : action.entity_name ? (
-                          <>
-                            {" "}
-                            <strong>{action.entity_name}</strong>
-                          </>
-                        ) : action.source === "activity" ? (
-                          ""
-                        ) : (
-                          " de uma etiqueta"
-                        )}
-                        .
-                      </span>
-                      <span className="mt-1 block text-xs text-muted-foreground">
-                        {action.label?.client_name ??
-                          clients.find((client) => client.id === action.client_id)?.name ??
-                          "Estabelecimento"}
-                        {action.label?.lot_number ? ` · Lote ${action.label.lot_number}` : ""}
-                      </span>
-                      <time
-                        className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"
-                        dateTime={action.created_at}
-                      >
-                        <Clock3 className="size-3" />
-                        {format(new Date(action.created_at), "dd/MM/yyyy 'às' HH:mm", {
-                          locale: ptBR,
-                        })}
-                      </time>
-                    </span>
-                    <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground" />
-                  </button>
-                ))}
-              </div>
             )}
-          </div>
-          {canViewHistory && (
-            <div className="border-t p-3">
-              <Button
-                variant="ghost"
-                className="w-full text-primary"
-                onClick={() => onNavigate("history")}
-              >
-                Ver histórico de etiquetas <ArrowRight />
-              </Button>
-            </div>
-          )}
-        </section>
+          </section>
+        )}
       </div>
     </section>
   );

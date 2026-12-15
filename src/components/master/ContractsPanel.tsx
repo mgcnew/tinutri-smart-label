@@ -88,7 +88,11 @@ export function ContractsPanel({
       return {
         rows: rows.map((row) => {
           const offer = latest.get(row.id);
-          return { ...row, offerStage: offer ? STAGE_NAMES[offerStage(offer)] : null };
+          return {
+            ...row,
+            stage: offer ? offerStage(offer) : null,
+            stageError: "error" in offers && !!offers.error,
+          };
         }),
         total: count,
       };
@@ -169,7 +173,13 @@ export function ContractsPanel({
             <article key={row.id} className="rounded-2xl border bg-card p-5">
               <div className="flex flex-wrap justify-between gap-3">
                 <h2 className="break-words font-semibold">{row.title}</h2>
-                <span className="client-plan">{row.offerStage ?? CONTRACT_STATUS[row.status]}</span>
+                <span className="client-plan">
+                  {row.stageError
+                    ? "Link indisponível"
+                    : row.stage
+                      ? STAGE_NAMES[row.stage]
+                      : CONTRACT_STATUS[row.status]}
+                </span>
               </div>
               {row.company_snapshot &&
                 typeof row.company_snapshot === "object" &&
@@ -183,7 +193,16 @@ export function ContractsPanel({
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => setOffering(row)}>
-                  Contratação por link
+                  {row.stage
+                    ? {
+                        signature: "Conferir assinatura",
+                        payment: "Conferir pagamento",
+                        activation: "Conferir ativação",
+                        expired: "Revisar link expirado",
+                        revoked: "Revisar link revogado",
+                        active: "Ver contratação",
+                      }[row.stage]
+                    : "Contratação por link"}
                 </Button>
                 <Button variant="outline" onClick={() => setEditing(row)}>
                   Abrir e revisar
@@ -217,7 +236,15 @@ export function ContractsPanel({
         onPageChange={listing.setPage}
         onSizeChange={listing.setSize}
       />
-      {offering && <ContractOfferModal contract={offering} onClose={() => setOffering(null)} />}
+      {offering && (
+        <ContractOfferModal
+          contract={offering}
+          onClose={() => {
+            setOffering(null);
+            listing.reload();
+          }}
+        />
+      )}
       {editing !== undefined && (
         <ContractEditor
           record={editing}

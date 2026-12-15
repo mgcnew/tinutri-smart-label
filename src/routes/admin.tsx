@@ -365,7 +365,11 @@ function AdminMaster() {
               companies={companies}
               value={context}
               onChange={setContext}
-              allOnly={tab === "empresas" || tab === "carteira" || tab === "configuracoes"}
+              allOnly={
+                (tab === "empresas" && companyView !== "assinaturas") ||
+                tab === "carteira" ||
+                tab === "configuracoes"
+              }
             />
           )}
           <Button
@@ -447,6 +451,9 @@ function AdminMaster() {
               ) : (
                 <SubscriptionsPanel
                   part={companyView}
+                  companyId={context}
+                  onClearCompany={() => setContext("")}
+                  key={context}
                   revision={revision}
                   onSaved={async (before, after) => {
                     await activity(
@@ -496,6 +503,7 @@ function AdminMaster() {
                   }}
                   onContracts={(id) => {
                     setContext(id);
+                    setContractView("minutas");
                     setTab("contratos");
                   }}
                 />
@@ -567,7 +575,16 @@ function AdminMaster() {
           }}
           onSection={(section) => {
             setContext(company.id);
-            setTab(section);
+            if (section === "assinaturas") {
+              setCompanyView("assinaturas");
+              navigate("empresas");
+            } else if (section === "atrasadas" || section === "acompanhamento") {
+              setCareFilter(section === "atrasadas" ? "atrasadas" : "all");
+              navigate("acompanhamento");
+            } else {
+              if (section === "contratos") setContractView("minutas");
+              navigate(section);
+            }
             setCompany(null);
           }}
         />

@@ -33,6 +33,7 @@ type Props = {
   ) => Promise<boolean>;
   onReprint: (label: OperationalLabel) => Promise<void>;
   /** Descartar depende de permissão da pessoa; sem ela, só utilizada e consumida aparecem. */
+  canEmit: boolean;
   canDiscard?: boolean;
 };
 
@@ -62,6 +63,7 @@ export function LabelDetails({
   onClose,
   onSettle,
   onReprint,
+  canEmit,
   canDiscard = true,
 }: Props) {
   const [label, setLabel] = useState<OperationalLabel | null>(null);
@@ -232,7 +234,7 @@ export function LabelDetails({
                   ["Impressão", PRINT_NAMES[label.print_status]],
                   ["Emitida em", format(new Date(label.issued_at), "dd/MM/yyyy HH:mm")],
                   ["Inspeção", label.inspection_label ?? "Não informada"],
-                  ["Reimpressões", String(label.reprint_count)],
+                  ["Reimpressões", String(label.reprint_count ?? 0)],
                   ...(label.label_status === "descartada"
                     ? [["Motivo do descarte", discardLabel(label.closed_reason)]]
                     : []),
@@ -315,23 +317,25 @@ export function LabelDetails({
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await onReprint(label);
-                      onClose();
-                    } catch {
-                      setNotice("Não foi possível reimprimir esta etiqueta.");
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  <Printer /> Reimprimir
-                </Button>
+                {canEmit && (
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      try {
+                        await onReprint(label);
+                        onClose();
+                      } catch {
+                        setNotice("Não foi possível reimprimir esta etiqueta.");
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    <Printer /> Reimprimir
+                  </Button>
+                )}
                 <Button variant="ghost" asChild>
                   <a
                     href={`/label/${label.public_token}`}

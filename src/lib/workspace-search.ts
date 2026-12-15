@@ -41,8 +41,9 @@ export function workspaceSearch(search: Record<string, unknown>): {
   janela?: (typeof windows)[number];
   aba?: string;
 } {
+  const aba = subpage(search.aba);
   return {
-    aba: subpage(search.aba),
+    ...(aba ? { aba } : {}),
     empresa: uuid(search.empresa),
     registro: uuid(search.registro),
     painel: panels.includes(search.painel as WorkspaceTab)
@@ -73,8 +74,9 @@ export function masterSearch(search: Record<string, unknown>): {
   empresa?: string;
   aba?: string;
 } {
+  const aba = subpage(search.aba);
   return {
-    aba: subpage(search.aba),
+    ...(aba ? { aba } : {}),
     secao: masterSections.find((section) => section === search.secao),
     empresa: uuid(search.empresa),
   };

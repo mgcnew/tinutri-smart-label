@@ -231,30 +231,36 @@ export function CarePanel({
           </div>
         }
       />
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          ["Em aberto", "abertas", listing.meta?.open, ClipboardList],
-          ["Atrasadas", "atrasadas", listing.meta?.overdue, AlertTriangle],
-          ["Concluídas", "concluida", listing.meta?.closed, CheckCircle2],
-        ].map(([name, value, total, Icon]) => {
-          const IconComponent = Icon as typeof ClipboardList;
-          return (
-            <button
-              key={String(value)}
-              className="master-metric rounded-xl border bg-card p-4 text-left"
-              aria-pressed={filter === value}
-              onClick={() => setFilter(String(value))}
-            >
-              <IconComponent className="size-4 text-primary" />
-              <span className="mt-3 block text-xs">{String(name)}</span>
-              <strong className="mt-1 block text-2xl">
-                {listing.loading || listing.error ? "—" : Number(total ?? 0)}
-              </strong>
-            </button>
-          );
-        })}
-      </div>
-      <div className="master-filter-grid rounded-2xl border bg-card p-4">
+      {(filter !== "all" ||
+        listing.loading ||
+        !!listing.meta?.open ||
+        !!listing.meta?.closed ||
+        !!listing.meta?.overdue) && (
+        <div className="grid grid-cols-3 gap-3">
+          {[
+            ["Em aberto", "abertas", listing.meta?.open, ClipboardList],
+            ["Atrasadas", "atrasadas", listing.meta?.overdue, AlertTriangle],
+            ["Concluídas", "concluida", listing.meta?.closed, CheckCircle2],
+          ].map(([name, value, total, Icon]) => {
+            const IconComponent = Icon as typeof ClipboardList;
+            return (
+              <button
+                key={String(value)}
+                className="master-metric rounded-xl border bg-card p-4 text-left"
+                aria-pressed={filter === value}
+                onClick={() => setFilter(filter === value ? "all" : String(value))}
+              >
+                <IconComponent className="size-4 text-primary" />
+                <span className="mt-1 block text-xs">{String(name)}</span>
+                <strong className="mt-1 block text-2xl">
+                  {listing.loading || listing.error ? "—" : Number(total ?? 0)}
+                </strong>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="rounded-2xl border bg-card p-4">
         <Field label="Pesquisar acompanhamento">
           <input
             type="search"
@@ -263,31 +269,34 @@ export function CarePanel({
             placeholder="Título, observação ou produto"
           />
         </Field>
-        <RemoteSelect label="Empresa" value={client} onChange={setClient} scope={scope} />
-        <Field label="Tipo">
-          <SystemSelect value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="">Todos</option>
-            {Object.entries(KIND_NAMES).map(([value, name]) => (
-              <option key={value} value={value}>
-                {name}
-              </option>
-            ))}
-          </SystemSelect>
-        </Field>
-        <Field label="Situação">
-          <SystemSelect value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="all">Todas</option>
-            <option value="abertas">Em aberto</option>
-            <option value="atrasadas">Atrasadas</option>
-            <option value="concluida">Concluídas</option>
-          </SystemSelect>
-        </Field>
+        <details className="mt-3">
+          <summary className="cursor-pointer py-2 text-sm font-medium text-primary">
+            Mais filtros {client || kind ? "· ativos" : ""}
+          </summary>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <RemoteSelect label="Empresa" value={client} onChange={setClient} scope={scope} />
+            <Field label="Tipo">
+              <SystemSelect value={kind} onChange={(e) => setKind(e.target.value)}>
+                <option value="">Todos</option>
+                {Object.entries(KIND_NAMES).map(([value, name]) => (
+                  <option key={value} value={value}>
+                    {name}
+                  </option>
+                ))}
+              </SystemSelect>
+            </Field>
+          </div>
+        </details>
       </div>
       <Feedback error={!open ? error : undefined} notice={notice} />
       {listing.loading || listing.error ? (
         <PageLoading error={listing.error} retry={listing.reload} />
       ) : listing.rows.length === 0 ? (
-        <div className="master-empty">Nenhum registro neste filtro.</div>
+        <div className="master-empty">
+          {client || kind || filter !== "all" || search
+            ? "Nenhum registro neste filtro."
+            : "Nenhum acompanhamento registrado."}
+        </div>
       ) : (
         <div className="grid gap-3">
           {listing.rows.map((row) => (
@@ -298,6 +307,11 @@ export function CarePanel({
                   <span
                     className={`master-tag ${row.status === "concluida" ? "is-green" : row.due_on && row.due_on < format(new Date(), "yyyy-MM-dd") ? "is-red" : ""}`}
                   >
+                    {row.status !== "concluida" &&
+                    row.due_on &&
+                    row.due_on < format(new Date(), "yyyy-MM-dd")
+                      ? "Prazo vencido · "
+                      : ""}
                     {CARE_STATUS[row.status]}
                   </span>
                   {row.priority === "alta" && (
@@ -325,9 +339,22 @@ export function CarePanel({
                   </p>
                 )}
               </div>
-              <Button variant="outline" onClick={() => edit(row)}>
-                Abrir registro
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {row.status !== "concluida" && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      edit(row);
+                      setForm((current) => ({ ...current, status: "concluida" }));
+                    }}
+                  >
+                    Concluir…
+                  </Button>
+                )}
+                <Button variant="outline" onClick={() => edit(row)}>
+                  Abrir registro
+                </Button>
+              </div>
             </article>
           ))}
         </div>
@@ -347,7 +374,13 @@ export function CarePanel({
         open={open}
         onClose={() => setOpen(false)}
         busy={busy}
-        title={target ? "Editar acompanhamento" : "Novo acompanhamento"}
+        title={
+          target && form.status === "concluida" && target.status !== "concluida"
+            ? "Concluir acompanhamento"
+            : target
+              ? "Editar acompanhamento"
+              : "Novo acompanhamento"
+        }
         description="Registre o contexto, o responsável e o prazo. A conclusão exige um resultado."
         wide
         footer={

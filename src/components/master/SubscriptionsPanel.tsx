@@ -31,8 +31,12 @@ export function SubscriptionsPanel({
   onEquipmentSaved,
   onContracts,
   part = "assinaturas",
+  companyId = "",
+  onClearCompany,
 }: {
   /** Subpágina de Empresas: lista de assinaturas, tabela de preços ou catálogo de impressoras. */
+  companyId?: string;
+  onClearCompany?: () => void;
   part?: "assinaturas" | "planos" | "impressoras";
   revision: number;
   onSaved: (before: SubscriptionCompany, after: SubscriptionChange) => Promise<void>;
@@ -61,6 +65,7 @@ export function SubscriptionsPanel({
         .order("id")
         .range(offset, offset + size - 1)
         .abortSignal(signal);
+      if (companyId) query = query.eq("id", companyId);
       if (term) query = query.or(searchColumns(["name", "legal_name", "cnpj"], term));
       if (status) query = query.eq("subscription_status", status);
       const { data, error, count } = await query;
@@ -73,9 +78,9 @@ export function SubscriptionsPanel({
       if (count === null) throw new Error("Não foi possível consultar o total.");
       return { rows: data ?? [], total: count };
     },
-    [term, status],
+    [term, status, companyId],
   );
-  const listing = usePaginatedQuery(JSON.stringify([term, status]), load, revision);
+  const listing = usePaginatedQuery(JSON.stringify([term, status, companyId]), load, revision);
   return (
     <section className="space-y-6">
       {part === "planos" && (
@@ -113,26 +118,32 @@ export function SubscriptionsPanel({
               {notice}
             </p>
           )}
-          <div className="clients-toolbar grid gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-2">
-            <input
-              aria-label="Buscar assinatura por empresa"
-              placeholder="Buscar empresa ou CNPJ"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <SystemSelect
-              aria-label="Situação da assinatura"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-            >
-              <option value="">Todas as situações comerciais</option>
-              {Object.entries(SUBSCRIPTION_STATUS).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </SystemSelect>
-          </div>
+          {companyId && onClearCompany ? (
+            <Button variant="outline" onClick={onClearCompany}>
+              Ver todas as empresas
+            </Button>
+          ) : (
+            <div className="clients-toolbar grid gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-2">
+              <input
+                aria-label="Buscar assinatura por empresa"
+                placeholder="Buscar empresa ou CNPJ"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <SystemSelect
+                aria-label="Situação da assinatura"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                <option value="">Todas as situações comerciais</option>
+                {Object.entries(SUBSCRIPTION_STATUS).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </SystemSelect>
+            </div>
+          )}
           {listing.loading || listing.error ? (
             <PageLoading error={listing.error} retry={listing.reload} />
           ) : !listing.rows.length ? (

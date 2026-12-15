@@ -50,8 +50,8 @@ export function PortfolioPanel({
   onOpenValidities,
   onOpenCare,
 }: {
-  onOpenValidities: (clientId: string) => void;
-  onOpenCare: () => void;
+  onOpenValidities: (clientId: string, expired: boolean) => void;
+  onOpenCare: (clientId: string) => void;
 }) {
   const [days, setDays] = useState<number>(30);
   const [rows, setRows] = useState<PortfolioRow[] | null>(null);
@@ -62,7 +62,9 @@ export function PortfolioPanel({
   // Ocorrências da carteira ainda abertas, por empresa: evitam registrar o mesmo alerta duas vezes.
   const [openCare, setOpenCare] = useState<Record<string, string>>({});
   const [registering, setRegistering] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
+  const [notice, setNotice] = useState<
+    { text: string; error: true } | { text: string; error: false; clientId: string } | null
+  >(null);
   // Relatório do período: empresa aberta para escrever as recomendações antes de gerar o PDF.
   const [reportFor, setReportFor] = useState<string | null>(null);
   const [recommendations, setRecommendations] = useState("");
@@ -102,6 +104,7 @@ export function PortfolioPanel({
     };
   }, [days, attempt]);
 
+  const [levelFilter, setLevelFilter] = useState<HealthLevel | "all">("all");
   const ranked = useMemo(() => (rows ? rankPortfolio(rows) : []), [rows]);
 
   const registerCare = async (
@@ -129,6 +132,7 @@ export function PortfolioPanel({
     setNotice({
       text: `Ocorrência registrada para ${row.name}. Acompanhe e conclua no Acompanhamento.`,
       error: false,
+      clientId: row.id,
     });
   };
   const printReport = async (
@@ -196,7 +200,10 @@ export function PortfolioPanel({
             aria-label="Período dos indicadores"
             className="!min-w-0 !rounded-lg !py-2 text-sm"
             value={String(days)}
-            onChange={(event) => setDays(Number(event.target.value))}
+            onChange={(event) => {
+              setDays(Number(event.target.value));
+              setLevelFilter("all");
+            }}
           >
             {PERIODS.map((period) => (
               <option key={period.days} value={period.days}>
@@ -206,18 +213,23 @@ export function PortfolioPanel({
           </SystemSelect>
         </label>
         {rows && rows.length > 0 && (
-          <p className="portfolio-summary text-sm" aria-live="polite">
-            <span data-level="critical">
-              {counts.critical} crítica{counts.critical === 1 ? "" : "s"}
-            </span>
-            <span data-level="attention">{counts.attention} com atenção</span>
-            <span data-level="ok">{counts.ok} em dia</span>
-            {counts.suspended > 0 && (
-              <span data-level="suspended">
-                {counts.suspended} suspensa{counts.suspended === 1 ? "" : "s"}
-              </span>
-            )}
-          </p>
+          <div role="group" aria-label="Situação das empresas" className="flex flex-wrap gap-2">
+            {(["all", "critical", "attention", "ok", "suspended"] as const)
+              .filter((key) => key === "all" || counts[key] > 0 || key === levelFilter)
+              .map((key) => (
+                <button
+                  type="button"
+                  key={key}
+                  className="min-h-11 rounded-xl border px-3 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                  aria-pressed={key === levelFilter}
+                  onClick={() => setLevelFilter(key)}
+                >
+                  {key === "all"
+                    ? "Todas · " + ranked.length
+                    : LEVEL[key].label + " · " + counts[key]}
+                </button>
+              ))}
+          </div>
         )}
       </div>
 
@@ -228,7 +240,11 @@ export function PortfolioPanel({
         >
           {notice.text}{" "}
           {!notice.error && (
-            <button type="button" className="portfolio-link" onClick={onOpenCare}>
+            <button
+              type="button"
+              className="portfolio-link"
+              onClick={() => onOpenCare(notice.clientId)}
+            >
               Abrir o Acompanhamento
             </button>
           )}
@@ -252,138 +268,146 @@ export function PortfolioPanel({
         </div>
       ) : ranked.length === 0 ? (
         <p className="rounded-xl border bg-card px-5 py-8 text-center text-sm text-muted-foreground">
-          Nenhuma empresa na sua carteira. O Master vincula as empresas que você acompanha.
+          Nenhuma empresa disponível nesta carteira. Confira os vínculos de acompanhamento.
         </p>
       ) : (
         <ol className="portfolio-list rounded-xl border bg-card" aria-busy={loading}>
-          {ranked.map(({ row, health }) => {
-            const level = LEVEL[health.level];
-            return (
-              <li key={row.id} className="portfolio-row" data-level={health.level}>
-                <div className="portfolio-head">
-                  <div className="min-w-0">
-                    <h2 className="truncate text-base font-semibold">{row.name}</h2>
-                    <p className="portfolio-badge" data-level={health.level}>
-                      <level.icon aria-hidden="true" />
-                      {level.label}
-                    </p>
-                  </div>
-                  <div className="portfolio-actions">
-                    {(health.level === "critical" || health.level === "attention") &&
-                      (openCare[row.id] ? (
-                        <Button variant="ghost" onClick={onOpenCare}>
-                          Ocorrência aberta desde {format(new Date(openCare[row.id]), "dd/MM")}
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="outline"
-                          disabled={registering !== null}
-                          onClick={() => void registerCare(row, health)}
-                        >
-                          {registering === row.id ? "Registrando…" : "Registrar ocorrência"}
-                        </Button>
-                      ))}
-                    <Button variant="outline" onClick={() => onOpenValidities(row.id)}>
-                      Ver validades
-                    </Button>
-                    <Button
-                      variant="outline"
-                      aria-expanded={reportFor === row.id}
-                      onClick={() => {
-                        setReportFor(reportFor === row.id ? null : row.id);
-                        setRecommendations("");
-                      }}
-                    >
-                      Relatório do período
-                    </Button>
-                  </div>
-                </div>
-
-                {reportFor === row.id && (
-                  <div className="portfolio-report">
-                    <label htmlFor={`report-${row.id}`} className="text-xs font-semibold">
-                      Recomendações para o cliente (opcional)
-                    </label>
-                    <textarea
-                      id={`report-${row.id}`}
-                      value={recommendations}
-                      maxLength={2000}
-                      rows={4}
-                      onChange={(event) => setRecommendations(event.target.value)}
-                      placeholder="Ex.: conferir as etiquetas da geladeira 2 toda manhã e dar baixa no que vencer."
-                    />
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-xs text-muted-foreground">
-                        Abre a impressão do navegador: escolha &quot;Salvar como PDF&quot; para
-                        enviar ao cliente.
+          {levelFilter !== "all" && counts[levelFilter] === 0 && (
+            <li>Nenhuma empresa nesta situação.</li>
+          )}
+          {ranked
+            .filter((item) => levelFilter === "all" || item.health.level === levelFilter)
+            .map(({ row, health }) => {
+              const level = LEVEL[health.level];
+              return (
+                <li key={row.id} className="portfolio-row" data-level={health.level}>
+                  <div className="portfolio-head">
+                    <div className="min-w-0">
+                      <h2 className="truncate text-base font-semibold">{row.name}</h2>
+                      <p className="portfolio-badge" data-level={health.level}>
+                        <level.icon aria-hidden="true" />
+                        {level.label}
                       </p>
-                      <Button disabled={reporting} onClick={() => void printReport(row, health)}>
-                        {reporting ? "Montando…" : "Gerar relatório"}
+                    </div>
+                    <div className="portfolio-actions">
+                      {(health.level === "critical" || health.level === "attention") &&
+                        (openCare[row.id] ? (
+                          <Button variant="ghost" onClick={() => onOpenCare(row.id)}>
+                            Ocorrência aberta desde {format(new Date(openCare[row.id]), "dd/MM")}
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            disabled={registering !== null}
+                            onClick={() => void registerCare(row, health)}
+                          >
+                            {registering === row.id ? "Registrando…" : "Registrar ocorrência"}
+                          </Button>
+                        ))}
+                      <Button
+                        variant="outline"
+                        onClick={() => onOpenValidities(row.id, row.expired_open > 0)}
+                      >
+                        {row.expired_open > 0 ? "Revisar vencidas" : "Ver validades"}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        aria-expanded={reportFor === row.id}
+                        onClick={() => {
+                          setReportFor(reportFor === row.id ? null : row.id);
+                          setRecommendations("");
+                        }}
+                      >
+                        Relatório do período
                       </Button>
                     </div>
                   </div>
-                )}
 
-                <dl className="portfolio-metrics">
-                  <Metric
-                    term="Vencidos sem baixa"
-                    value={row.expired_open}
-                    alert={row.expired_open > 0}
-                  />
-                  <Metric term="Vencem em 3 dias" value={row.expiring_soon} />
-                  <Metric term="Emitidas" value={row.issued} />
-                  <Metric term="Baixas" value={row.settled} />
-                  <div>
-                    <dt>Descarte</dt>
-                    <dd>
-                      {health.discardRate === null
-                        ? "—"
-                        : `${Math.round(health.discardRate * 100)}%`}
-                      {health.discardTrend === "worse" && (
-                        <ArrowUpRight
-                          className="portfolio-trend"
-                          data-trend="worse"
-                          aria-label="piorou"
-                        />
-                      )}
-                      {health.discardTrend === "better" && (
-                        <ArrowDownRight
-                          className="portfolio-trend"
-                          data-trend="better"
-                          aria-label="melhorou"
-                        />
-                      )}
-                    </dd>
-                  </div>
-                  <Metric term="Conferências QR" value={row.checks} />
-                  <div>
-                    <dt>Última emissão</dt>
-                    <dd>
-                      {row.last_issued_at
-                        ? format(new Date(row.last_issued_at), "dd/MM HH:mm")
-                        : "—"}
-                    </dd>
-                  </div>
-                </dl>
+                  {reportFor === row.id && (
+                    <div className="portfolio-report">
+                      <label htmlFor={`report-${row.id}`} className="text-xs font-semibold">
+                        Recomendações para o cliente (opcional)
+                      </label>
+                      <textarea
+                        id={`report-${row.id}`}
+                        value={recommendations}
+                        maxLength={2000}
+                        rows={4}
+                        onChange={(event) => setRecommendations(event.target.value)}
+                        placeholder="Ex.: conferir as etiquetas da geladeira 2 toda manhã e dar baixa no que vencer."
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-xs text-muted-foreground">
+                          Abre a impressão do navegador: escolha &quot;Salvar como PDF&quot; para
+                          enviar ao cliente.
+                        </p>
+                        <Button disabled={reporting} onClick={() => void printReport(row, health)}>
+                          {reporting ? "Montando…" : "Gerar relatório"}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
 
-                {health.reasons.length > 0 && health.level !== "suspended" && (
-                  <ul className="portfolio-reasons">
-                    {health.reasons.map((reason) => (
-                      <li key={reason}>{reason}</li>
-                    ))}
-                  </ul>
-                )}
-                {row.top_products.length > 0 && health.level !== "suspended" && (
-                  <p className="text-xs text-muted-foreground">
-                    Mais vencem ou são descartados:{" "}
-                    {row.top_products
-                      .map((product) => `${product.name} (${product.count})`)
-                      .join(", ")}
-                  </p>
-                )}
-              </li>
-            );
-          })}
+                  <dl className="portfolio-metrics">
+                    <Metric
+                      term="Vencidos sem baixa"
+                      value={row.expired_open}
+                      alert={row.expired_open > 0}
+                    />
+                    <Metric term="Vencem em 3 dias" value={row.expiring_soon} />
+                    <Metric term="Emitidas" value={row.issued} />
+                    <Metric term="Baixas" value={row.settled} />
+                    <div>
+                      <dt>Descarte</dt>
+                      <dd>
+                        {health.discardRate === null
+                          ? "—"
+                          : `${Math.round(health.discardRate * 100)}%`}
+                        {health.discardTrend === "worse" && (
+                          <ArrowUpRight
+                            className="portfolio-trend"
+                            data-trend="worse"
+                            aria-label="piorou"
+                          />
+                        )}
+                        {health.discardTrend === "better" && (
+                          <ArrowDownRight
+                            className="portfolio-trend"
+                            data-trend="better"
+                            aria-label="melhorou"
+                          />
+                        )}
+                      </dd>
+                    </div>
+                    <Metric term="Conferências QR" value={row.checks} />
+                    <div>
+                      <dt>Última emissão</dt>
+                      <dd>
+                        {row.last_issued_at
+                          ? format(new Date(row.last_issued_at), "dd/MM HH:mm")
+                          : "—"}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {health.reasons.length > 0 && health.level !== "suspended" && (
+                    <ul className="portfolio-reasons">
+                      {health.reasons.map((reason) => (
+                        <li key={reason}>{reason}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {row.top_products.length > 0 && health.level !== "suspended" && (
+                    <p className="text-xs text-muted-foreground">
+                      Mais vencem ou são descartados:{" "}
+                      {row.top_products
+                        .map((product) => `${product.name} (${product.count})`)
+                        .join(", ")}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
         </ol>
       )}
 

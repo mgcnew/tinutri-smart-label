@@ -8,6 +8,7 @@ type Product = Database["public"]["Tables"]["products"]["Row"];
 
 export function EmissionProductPicker({
   clientId,
+  userId,
   value,
   disabled,
   revision,
@@ -15,6 +16,7 @@ export function EmissionProductPicker({
   onRecord,
 }: {
   clientId: string;
+  userId: string;
   value: string;
   disabled: boolean;
   revision: number;
@@ -45,6 +47,20 @@ export function EmissionProductPicker({
     },
     [clientId, term],
   );
+  const key = "tinutri.favorites." + userId + "." + clientId;
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    try {
+      const data = JSON.parse(localStorage.getItem(key) ?? "[]");
+      return Array.isArray(data)
+        ? data.filter((id) => typeof id === "string" && /^[a-f0-9-]{36}$/i.test(id)).slice(0, 30)
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  const [mode, setMode] = useState<"recent" | "frequent" | "favorites">("recent");
+  const [shortcuts, setShortcuts] = useState<Product[]>([]);
+  const [recentIds, setRecentIds] = useState<string[]>([]);
   const [frequent, setFrequent] = useState<Product[]>([]);
   // Mais usados: contagem das últimas emissões da empresa, igual em qualquer aparelho.
   useEffect(() => {
@@ -56,39 +72,46 @@ export function EmissionProductPicker({
         .from("issued_labels")
         .select("product_id")
         .eq("client_id", clientId)
+        .eq("print_status", "confirmada")
         .not("product_id", "is", null)
         .order("issued_at", { ascending: false })
         .limit(300)
         .abortSignal(controller.signal);
-      if (error || !recent) return;
+      if (controller.signal.aborted) return;
       const counts = new Map<string, number>();
-      for (const row of recent)
+      for (const row of error ? [] : (recent ?? []))
         if (row.product_id) counts.set(row.product_id, (counts.get(row.product_id) ?? 0) + 1);
       const top = [...counts.entries()]
         .sort((a, b) => b[1] - a[1])
         .slice(0, 6)
         .map(([id]) => id);
-      if (top.length === 0) return;
+      const last = Array.from(counts.keys()).slice(0, 12);
+      const ids = Array.from(new Set([...last, ...top, ...favorites]));
+      setRecentIds(last);
+      setShortcuts([]);
+      if (!ids.length) return;
       const { data: products } = await supabase
         .from("products")
         .select("*")
         .eq("client_id", clientId)
         .eq("active", true)
-        .in("id", top)
+        .in("id", ids)
         .abortSignal(controller.signal);
       if (controller.signal.aborted || !products) return;
+      setShortcuts(products);
       setFrequent(
         top.map((id) => products.find((p) => p.id === id)).filter((p): p is Product => Boolean(p)),
       );
     })();
     return () => controller.abort();
-  }, [clientId, revision]);
+  }, [clientId, revision, favorites]);
   const listing = usePaginatedQuery(JSON.stringify([clientId, term]), load, revision);
   // Keep the selected snapshot while searching other pages. Duplication may reference
   // a product outside the first page, so retrieve that one by id.
   useEffect(() => {
     if (!value || !clientId) {
       setSelected(null);
+      setSelectionError(false);
       return;
     }
     const controller = new AbortController();
@@ -119,32 +142,19 @@ export function EmissionProductPicker({
     selected && selected.id === value && !listing.rows.some((row) => row.id === value)
       ? [selected, ...listing.rows]
       : listing.rows;
+  const saved = favorites.includes(value);
+  const quick =
+    mode === "frequent"
+      ? frequent
+      : (mode === "favorites" ? favorites : recentIds)
+          .map((id) => shortcuts.find((p) => p.id === id))
+          .filter((p): p is Product => !!p)
+          .slice(0, mode === "favorites" ? 30 : 6);
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="mb-2 block text-xs font-medium">
         Produto
       </label>
-      {!disabled && frequent.length > 0 && (
-        <div className="mb-2" role="group" aria-label="Produtos mais usados">
-          <p className="mb-1 text-xs text-muted-foreground">Mais usados</p>
-          <div className="flex flex-wrap gap-2">
-            {frequent.map((product) => (
-              <button
-                key={product.id}
-                type="button"
-                className="emit-count"
-                aria-pressed={product.id === value}
-                onClick={() => {
-                  setSelected(product);
-                  onChange(product);
-                }}
-              >
-                {product.name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       <SearchCombobox
         id={id}
         value={value}
@@ -168,6 +178,66 @@ export function EmissionProductPicker({
         disabledPlaceholder="Selecione o cliente primeiro"
         placeholder="Buscar produto ou categoria"
       />
+
+      {!disabled && value && selected?.id === value && (
+        <button
+          type="button"
+          className="min-h-11 text-xs font-medium text-primary"
+          aria-pressed={saved}
+          onClick={() => {
+            const next = saved
+              ? favorites.filter((id) => id !== value)
+              : [value, ...favorites].slice(0, 30);
+            setFavorites(next);
+            try {
+              localStorage.setItem(key, JSON.stringify(next));
+            } catch {
+              /* Disponível nesta sessão. */
+            }
+          }}
+        >
+          {saved ? "★ Remover dos favoritos" : "☆ Favoritar produto"}
+        </button>
+      )}
+      {!disabled && !value && !query && shortcuts.length > 0 && (
+        <div className="mt-2">
+          <div role="group" aria-label="Atalhos de produtos" className="flex flex-wrap gap-2">
+            {(["recent", "frequent", "favorites"] as const).map((id) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={mode === id}
+                onClick={() => setMode(id)}
+                className="min-h-11 border-b-2 border-transparent text-xs text-muted-foreground aria-pressed:border-primary aria-pressed:font-semibold aria-pressed:text-primary"
+              >
+                {{ recent: "Recentes", frequent: "Mais usados", favorites: "Favoritos" }[id]}
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 flex max-h-44 flex-wrap gap-2 overflow-y-auto">
+            {quick.map((product) => (
+              <button
+                key={product.id}
+                type="button"
+                className="emit-count max-w-full truncate"
+                onClick={() => {
+                  setSelected(product);
+                  onChange(product);
+                }}
+              >
+                {product.name}
+              </button>
+            ))}
+            {!quick.length && (
+              <p className="text-xs text-muted-foreground">
+                {mode === "favorites"
+                  ? "Selecione um produto e toque em Favoritar produto."
+                  : "Sem emissões recentes."}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
       {selectionError && (
         <p role="alert" className="mt-2 text-xs text-destructive">
           Não foi possível carregar o produto selecionado. Selecione novamente.

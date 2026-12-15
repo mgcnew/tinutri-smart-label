@@ -547,7 +547,7 @@ export function ClientsPanel({
               <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t pt-4">
                 {onInspect && (
                   <Button variant="outline" onClick={() => onInspect(client as Company)}>
-                    Abrir empresa
+                    Ver ficha
                   </Button>
                 )}
                 <Button

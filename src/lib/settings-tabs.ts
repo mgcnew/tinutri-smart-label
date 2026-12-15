@@ -7,7 +7,11 @@ export const SETTINGS_TABS = [
     description: "Avisos de validade no app e notificações no celular ou computador.",
   },
   { id: "impressao", label: "Impressão", description: "Impressora, etiqueta e modo de conexão." },
-  { id: "conta", label: "Conta", description: "Seus dados de acesso e a empresa vinculada." },
+  {
+    id: "conta",
+    label: "Conta e aparência",
+    description: "Tema deste aparelho, dados de acesso e empresa vinculada.",
+  },
 ] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number]["id"];
 export const isSettingsTab = (value: unknown): value is SettingsTab =>

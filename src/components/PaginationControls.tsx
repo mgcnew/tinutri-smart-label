@@ -22,6 +22,7 @@ export function PaginationControls({
   label = "registros",
 }: Props) {
   const id = useId();
+  if (!loading && total <= Math.min(size, 10) && page === 1) return null;
   const pages = Math.max(1, Math.ceil(total / size));
   const start = Math.max(1, Math.min(page - 2, pages - 4));
   const numbers = Array.from({ length: Math.min(5, pages) }, (_, index) => start + index);

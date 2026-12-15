@@ -85,18 +85,17 @@ export function defaultPermissions(role: AppRole | null): Permissions {
 }
 
 /** Permissões efetivas (perfil + ajustes). Se a função do banco ainda não existir, vale o padrão do perfil. */
-export function usePermissions(
-  role: AppRole | null,
-  userId: string | null,
-  revision = 0,
-): Permissions {
+export function usePermissions(role: AppRole | null, userId: string | null, revision = 0) {
   // A tela de gestão de acessos só aparece depois que o banco confirma as permissões: sem a função, ela não funcionaria.
   const [permissions, setPermissions] = useState<Permissions>(() => ({
     ...defaultPermissions(role),
     gerir_acessos: false,
   }));
 
+  const [resolvedFor, setResolvedFor] = useState("");
+  const key = JSON.stringify([userId, role, revision]);
   useEffect(() => {
+    setResolvedFor("");
     setPermissions({ ...defaultPermissions(role), gerir_acessos: false });
     if (!role || !userId) return;
     let alive = true;
@@ -112,12 +111,14 @@ export function usePermissions(
         if (alive) setPermissions(next);
       } catch {
         /* sem a função, o padrão do perfil continua valendo */
+      } finally {
+        if (alive) setResolvedFor(key);
       }
     })();
     return () => {
       alive = false;
     };
-  }, [role, userId, revision]);
+  }, [role, userId, revision, key]);
 
-  return permissions;
+  return { permissions, ready: resolvedFor === key };
 }

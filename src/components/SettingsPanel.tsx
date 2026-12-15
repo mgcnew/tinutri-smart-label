@@ -295,6 +295,7 @@ function PrintingTab(
                 </FieldBlock>
               )}
               <NetworkPrinterSetup
+                key={clientId}
                 clientId={clientId || null}
                 clientName={client?.name}
                 canManage={canManagePrinters}
@@ -331,27 +332,32 @@ function PrintingTab(
           </p>
         )}
       </Section>
-      <Section title="Orientações" description="Elgin L42 Pro e impressão pelo computador.">
-        <div className="space-y-3 text-xs leading-6 text-muted-foreground">
-          <p>
-            <strong className="text-foreground">Elgin L42 Pro Full (USB no computador).</strong> Na
-            janela de impressão que abrir, escolha a <strong>Elgin L42</strong>, deixe as margens em
-            zero e a escala em 100% (sem “ajustar à página”). A etiqueta já sai no tamanho exato de{" "}
-            {size} mm.
-          </p>
-          <p>
-            No driver ou no utilitário da Elgin, no computador, selecione{" "}
-            <strong>Térmica direta (sem ribbon)</strong> e o papel {size} mm. Essa configuração é da
-            impressora: o site não consegue alterá-la sozinho.
-          </p>
-          <p className="flex gap-2">
-            <Smartphone className="mt-0.5 size-4 shrink-0" />
-            No iPhone você cria e consulta etiquetas normalmente. Imprimir direto na Elgin pelo
-            celular exige uma integração compatível, que ainda não está disponível aqui. Prepare no
-            celular e imprima pelo computador ligado à impressora.
-          </p>
-        </div>
-      </Section>
+      <details className="rounded-xl border bg-card p-4">
+        <summary className="cursor-pointer py-2 text-sm font-medium">
+          Ajuda para configurar a impressão
+        </summary>
+        <Section title="Orientações" description="Elgin L42 Pro e impressão pelo computador.">
+          <div className="space-y-3 text-xs leading-6 text-muted-foreground">
+            <p>
+              <strong className="text-foreground">Elgin L42 Pro Full (USB no computador).</strong>{" "}
+              Na janela de impressão que abrir, escolha a <strong>Elgin L42</strong>, deixe as
+              margens em zero e a escala em 100% (sem “ajustar à página”). A etiqueta já sai no
+              tamanho exato de {size} mm.
+            </p>
+            <p>
+              No driver ou no utilitário da Elgin, no computador, selecione{" "}
+              <strong>Térmica direta (sem ribbon)</strong> e o papel {size} mm. Essa configuração é
+              da impressora: o site não consegue alterá-la sozinho.
+            </p>
+            <p className="flex gap-2">
+              <Smartphone className="mt-0.5 size-4 shrink-0" />
+              No iPhone você cria e consulta etiquetas normalmente. Imprimir direto na Elgin pelo
+              celular exige uma integração compatível, que ainda não está disponível aqui. Prepare
+              no celular e imprima pelo computador ligado à impressora.
+            </p>
+          </div>
+        </Section>
+      </details>
     </div>
   );
 }
@@ -464,7 +470,8 @@ export function SettingsPanel(props: Props) {
               feedback={props.feedback}
             />
           </TabsContent>
-          <TabsContent value="conta" className="mt-0">
+          <TabsContent value="conta" className="mt-0 space-y-5">
+            <AppearanceTab />
             <AccountTab
               userName={props.userName}
               roleLabel={props.roleLabel}

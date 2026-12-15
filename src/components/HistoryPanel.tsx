@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PageLoading, PaginationControls } from "@/components/PaginationControls";
 import { useDebouncedValue, usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { supabase } from "@/integrations/supabase/client";
-import { scopeKey, scopeIds, searchPattern } from "@/lib/list-query";
+import { scopeKey, scopeIds, searchColumns, searchPattern } from "@/lib/list-query";
 import type { OperationalLabel } from "@/lib/dashboard";
 import { downloadCsv } from "@/lib/management";
 import { FixedCompany } from "@/components/FixedCompany";
@@ -22,6 +22,7 @@ const EXPORT_MAX = 5000;
 // Mesmos filtros para a lista e para a exportação, para que o CSV traga exatamente o que a tela filtra.
 function applyFilters<
   Q extends {
+    or: (filters: string) => Q;
     in: (column: string, values: string[]) => Q;
     filter: (column: string, operator: string, value: string) => Q;
     gte: (column: string, value: string) => Q;
@@ -31,8 +32,8 @@ function applyFilters<
   const [product, responsible, client, date, lot] = JSON.parse(terms) as string[];
   let query = base;
   if (ids) query = query.in("client_id", ids);
+  if (product) query = query.or(searchColumns(["product_name", "lot_number"], product));
   for (const [column, value] of [
-    ["product_name", product],
     ["responsible_name", responsible],
     ["client_name", client],
     ["lot_number", lot],
@@ -53,6 +54,8 @@ export function HistoryPanel({
   clientName,
   companyInTopbar = false,
   revision,
+  canEmit,
+  onDetails,
   onReprint,
   onDuplicate,
   embedded = false,
@@ -64,6 +67,8 @@ export function HistoryPanel({
   /** O seletor do topo já mostra a empresa: o filtro e a linha de empresa somem. */
   companyInTopbar?: boolean;
   revision: number;
+  canEmit: boolean;
+  onDetails: (id: string) => void;
   onReprint: (record: OperationalLabel) => void;
   onDuplicate: (record: OperationalLabel) => void;
 }) {
@@ -149,7 +154,7 @@ export function HistoryPanel({
         const [product, responsible, client, date, lot] = JSON.parse(terms) as string[];
         const filters = [
           client && `Empresa: ${client}`,
-          product && `Produto: ${product}`,
+          product && `Produto ou lote: ${product}`,
           lot && `Lote: ${lot}`,
           responsible && `Responsável: ${responsible}`,
           date && `Data: ${format(new Date(`${date}T00:00:00`), "dd/MM/yyyy")}`,
@@ -182,53 +187,89 @@ export function HistoryPanel({
           description="Consulte todas as emissões, com filtros e páginas."
         />
       )}
-      <div className="mt-7 grid gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Field
-          label="Produto"
-          icon={
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground"
-            />
-          }
-        >
-          <input
-            className="pl-9"
-            value={productQuery}
-            onChange={(event) => setProductQuery(event.target.value)}
-            placeholder="Pesquisar produto"
-          />
-        </Field>
-        <Field label="Responsável">
-          <input
-            value={responsibleQuery}
-            onChange={(event) => setResponsibleQuery(event.target.value)}
-            placeholder="Pesquisar responsável"
-          />
-        </Field>
-        {!(companyInTopbar && scope?.length === 1) && (
-          <Field label="Cliente">
-            {scope?.length === 1 && clientName ? (
-              <FixedCompany name={clientName} />
-            ) : (
-              <input
-                value={clientQuery}
-                onChange={(event) => setClientQuery(event.target.value)}
-                placeholder="Pesquisar cliente"
+
+      <div className="rounded-2xl border bg-card p-4">
+        <div className="grid gap-3">
+          <Field
+            label="Produto ou lote"
+            icon={
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground"
               />
-            )}
+            }
+          >
+            <input
+              className="pl-9"
+              value={productQuery}
+              onChange={(event) => setProductQuery(event.target.value)}
+              placeholder="Pesquisar produto ou número do lote"
+            />
           </Field>
+        </div>
+        <details className="mt-3">
+          <summary className="cursor-pointer break-words py-2 text-sm font-medium text-primary">
+            Mais filtros{" "}
+            {[
+              lotQuery,
+              responsibleQuery,
+              clientQuery,
+              dateQuery && dateQuery.split("-").reverse().join("/"),
+            ]
+              .filter(Boolean)
+              .map((value) => " · " + value)
+              .join("")}
+          </summary>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Restringir ao lote">
+              <input
+                value={lotQuery}
+                onChange={(e) => setLotQuery(e.target.value)}
+                placeholder="Número do lote"
+              />
+            </Field>
+            <Field label="Responsável">
+              <input
+                value={responsibleQuery}
+                onChange={(event) => setResponsibleQuery(event.target.value)}
+                placeholder="Pesquisar responsável"
+              />
+            </Field>
+            {!(companyInTopbar && scope?.length === 1) && (
+              <Field label="Cliente">
+                {scope?.length === 1 && clientName ? (
+                  <FixedCompany name={clientName} />
+                ) : (
+                  <input
+                    value={clientQuery}
+                    onChange={(event) => setClientQuery(event.target.value)}
+                    placeholder="Pesquisar cliente"
+                  />
+                )}
+              </Field>
+            )}
+            <Field label="Data">
+              <SystemDate
+                value={dateQuery}
+                onChange={(event) => setDateQuery(event.target.value)}
+              />
+            </Field>
+          </div>
+        </details>
+        {(productQuery || lotQuery || responsibleQuery || clientQuery || dateQuery) && (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setProductQuery("");
+              setLotQuery("");
+              setResponsibleQuery("");
+              setClientQuery("");
+              setDateQuery("");
+            }}
+          >
+            Limpar filtros
+          </Button>
         )}
-        <Field label="Lote">
-          <input
-            value={lotQuery}
-            onChange={(event) => setLotQuery(event.target.value)}
-            placeholder="Rastrear lote"
-          />
-        </Field>
-        <Field label="Data">
-          <SystemDate value={dateQuery} onChange={(event) => setDateQuery(event.target.value)} />
-        </Field>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p role="status" className="text-xs text-muted-foreground">
@@ -269,6 +310,9 @@ export function HistoryPanel({
               <div>
                 <strong>{h.product_name}</strong>
                 <p className="text-sm text-muted-foreground">{h.client_name}</p>
+                <span className="mt-2 inline-block rounded-lg bg-muted px-2 py-1 text-xs font-medium capitalize">
+                  {h.label_status}
+                </span>
               </div>
               <div className="text-sm">
                 <p>{h.responsible_name}</p>
@@ -294,14 +338,21 @@ export function HistoryPanel({
                 </time>
               </div>
               <div className="grid grid-cols-2 gap-2 md:grid-cols-1">
-                <Button variant="outline" size="sm" onClick={() => onReprint(h)}>
-                  <Printer />
-                  Reimprimir
+                <Button variant="ghost" onClick={() => onDetails(h.id)}>
+                  Rastrear
                 </Button>
-                <Button variant="secondary" size="sm" onClick={() => onDuplicate(h)}>
-                  <Copy />
-                  Duplicar
-                </Button>
+                {canEmit && (
+                  <>
+                    <Button variant="outline" size="sm" onClick={() => onReprint(h)}>
+                      <Printer />
+                      Reimprimir
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => onDuplicate(h)}>
+                      <Copy />
+                      Nova a partir desta
+                    </Button>
+                  </>
+                )}
               </div>
             </article>
           ))

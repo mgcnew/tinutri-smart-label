@@ -45,7 +45,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { FixedCompany } from "@/components/FixedCompany";
 import { useDebouncedValue, usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { PaginationControls } from "@/components/PaginationControls";
-import { scopeKey, scopeIds, searchPattern, expiryRange, windowRange } from "@/lib/list-query";
+import {
+  scopeKey,
+  scopeIds,
+  searchColumns,
+  searchPattern,
+  expiryRange,
+  windowRange,
+} from "@/lib/list-query";
 
 type Settlement = "utilizada" | "consumida" | "descartada";
 type Props = {
@@ -137,9 +144,10 @@ export function ValidadesPanel({
           .eq("label_status", "ativa")
           .abortSignal(signal);
         if (ids) q = q.in("client_id", ids);
+        if (product) q = q.or(searchColumns(["product_name", "lot_number"], product));
         for (const [column, value] of [
           ["client_name", client],
-          ["product_name", product],
+
           ["lot_number", lot],
         ])
           if (value) q = q.filter(column, "imatch", searchPattern(value));
@@ -258,11 +266,11 @@ export function ValidadesPanel({
     onWindowChange("all");
     setUrgency("all");
   };
-  const beginSettlement = (item: OperationalLabel) => {
+  const beginSettlement = (item: OperationalLabel, choice: Settlement | null = null) => {
     returnFocus.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setTarget(item);
-    setStatus(null);
+    setStatus(choice);
     setReasonCode("");
     setReasonNote("");
     setError("");
@@ -347,20 +355,20 @@ export function ValidadesPanel({
       <div className="validities-filters rounded-2xl border bg-card p-4 sm:p-5">
         <div className="validities-search flex items-end gap-2">
           <div className="min-w-0 flex-1">
-            <FilterField label="Produto">
+            <FilterField label="Produto ou lote">
               <input
                 ref={filterInput}
                 type="search"
                 value={productQuery}
                 onChange={(event) => setProductQuery(event.target.value)}
-                placeholder="Nome do produto"
+                placeholder="Produto ou lote"
               />
             </FilterField>
           </div>
           <Button
             type="button"
             variant="outline"
-            className="validities-more-toggle min-h-[46px] sm:hidden"
+            className="validities-more-toggle min-h-[46px]"
             aria-expanded={moreFilters}
             aria-controls="validities-more"
             onClick={() => setMoreFilters((open) => !open)}
@@ -369,7 +377,32 @@ export function ValidadesPanel({
             Filtros{extraFilters ? ` (${extraFilters})` : ""}
           </Button>
         </div>
+        {!moreFilters && extraFilters > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <span className="min-w-0 break-words">
+              {[
+                clientQuery && "Empresa · " + clientQuery,
+                lotQuery && "Lote · " + lotQuery,
+                window !== "all" && EXPIRY_WINDOW_NAMES[window],
+              ]
+                .filter(Boolean)
+                .join(" / ")}
+            </span>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setClientQuery("");
+                setLotQuery("");
+                onWindowChange("all");
+                setUrgency("all");
+              }}
+            >
+              Remover filtros extras
+            </Button>
+          </div>
+        )}
         <div
+          hidden={!moreFilters}
           id="validities-more"
           className="validities-more mt-4"
           data-open={moreFilters ? "" : undefined}
@@ -447,10 +480,10 @@ export function ValidadesPanel({
           </Button>
         </div>
       )}
-      {!loadError && (
+      {!loadError && (loading || listing.total > 0 || urgency !== "all") && (
         <div className="validities-overview">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">Panorama deste filtro</h2>
+            <h2 className="text-sm font-semibold">Por vencimento</h2>
             <p role="status" className="text-xs text-muted-foreground">
               {loading
                 ? "Consultando etiquetas…"
@@ -465,7 +498,9 @@ export function ValidadesPanel({
                 className={`validity-metric validity-${group.tone}`}
                 data-empty={counts[group.key as keyof typeof counts] ? undefined : ""}
                 aria-pressed={urgency === group.key}
-                disabled={loading || !counts[group.key as keyof typeof counts]}
+                disabled={
+                  loading || (urgency !== group.key && !counts[group.key as keyof typeof counts])
+                }
                 aria-label={`Ver ${group.title.toLocaleLowerCase("pt-BR")}: ${counts[group.key as keyof typeof counts]} etiquetas`}
                 onClick={() =>
                   setUrgency((previous) => (previous === group.key ? "all" : group.key))
@@ -599,6 +634,15 @@ export function ValidadesPanel({
                       </p>
                     </div>
                     <div className="validity-actions flex flex-wrap items-center gap-2 lg:justify-end">
+                      {group.key === "expired" && canDiscard && (
+                        <Button
+                          variant="outline"
+                          className="min-h-11 text-xs text-destructive"
+                          onClick={() => beginSettlement(item, "descartada")}
+                        >
+                          Descartar…
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         className="min-h-11 text-xs text-muted-foreground"
@@ -616,7 +660,7 @@ export function ValidadesPanel({
                         onClick={() => beginSettlement(item)}
                       >
                         <Package />
-                        Registrar baixa
+                        {group.key === "expired" && canDiscard ? "Outra baixa" : "Registrar baixa"}
                       </Button>
                     </div>
                   </article>

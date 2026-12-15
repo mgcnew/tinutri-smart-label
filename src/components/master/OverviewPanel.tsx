@@ -7,7 +7,6 @@ import {
   Users,
   AlertTriangle,
   ArrowRight,
-  CheckCircle2,
 } from "lucide-react";
 import { management, errorMessage, summaryArgs, type Summary } from "@/lib/management";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
@@ -45,7 +44,23 @@ export function OverviewPanel({
         .rpc("master_summary", summaryArgs(client || null, days))
         .abortSignal(signal);
       if (error) throw new Error(errorMessage(error));
-      return { rows: [data as unknown as Summary], total: 1 };
+      const summary = data as unknown as Summary;
+      const fields: (keyof Summary)[] = [
+        "active",
+        "unassigned",
+        "open",
+        "overdue",
+        "expired",
+        "today",
+        "three",
+        "seven",
+        "issued",
+        "discarded",
+        "suspended",
+      ];
+      if (!summary || fields.some((key) => !Number.isFinite(summary[key])))
+        throw new Error("Indicadores incompletos. Tente atualizar a visão geral.");
+      return { rows: [summary], total: 1 };
     },
     [days, client],
   );
@@ -85,36 +100,47 @@ export function OverviewPanel({
           <>
             <section className="rounded-2xl border bg-card p-5">
               <h2 className="card-title">Prioridades de validade</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Etiquetas ativas com impressão confirmada. Toque para abrir a lista correspondente.
-              </p>
-              <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
-                {[
-                  ["Vencidas", "expired", summary.expired],
-                  ["Vencem hoje", "today", summary.today],
-                  ["Próximos 3 dias", "three", summary.three],
-                  ["De 4 a 7 dias", "seven", summary.seven],
-                ].map(([name, value, total]) => (
-                  <button
-                    key={String(value)}
-                    // Cor de estado só com contagem: zero volta para o neutro.
-                    className={`master-priority rounded-xl border p-4 text-left ${Number(total) > 0 ? (value === "expired" ? "is-red" : value === "today" ? "is-orange" : "") : ""}`}
-                    onClick={() => onExpiry(value as "expired")}
-                  >
-                    <CalendarClock className="size-4" />
-                    <strong className="mt-3 block text-3xl font-semibold tabular-nums">
-                      {Number(total).toLocaleString("pt-BR")}
-                    </strong>
-                    <span className="mt-1 block text-xs">{String(name)}</span>
-                  </button>
-                ))}
-              </div>
+              {summary.expired + summary.today + summary.three + summary.seven === 0 ? (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Nenhuma etiqueta confirmada vencida ou com vencimento nos próximos 7 dias.
+                </p>
+              ) : (
+                <>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Etiquetas ativas com impressão confirmada. Toque para abrir a lista
+                    correspondente.
+                  </p>
+                  <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-3">
+                    {[
+                      [summary.expired === 1 ? "Vencida" : "Vencidas", "expired", summary.expired],
+                      [summary.today === 1 ? "Vence hoje" : "Vencem hoje", "today", summary.today],
+                      ["Próximos 3 dias", "three", summary.three],
+                      ["De 4 a 7 dias", "seven", summary.seven],
+                    ]
+                      .filter(([, , total]) => Number(total) > 0)
+                      .map(([name, value, total]) => (
+                        <button
+                          key={String(value)}
+                          // Cor de estado só com contagem: zero volta para o neutro.
+                          className={`master-priority rounded-xl border p-4 text-left ${Number(total) > 0 ? (value === "expired" ? "is-red" : value === "today" ? "is-orange" : "") : ""}`}
+                          onClick={() => onExpiry(value as "expired")}
+                        >
+                          <CalendarClock className="size-4" />
+                          <strong className="mt-3 block text-3xl font-semibold tabular-nums">
+                            {Number(total).toLocaleString("pt-BR")}
+                          </strong>
+                          <span className="mt-1 block text-xs">{String(name)}</span>
+                        </button>
+                      ))}
+                  </div>
+                </>
+              )}
             </section>
             {/* Validade primeiro; as contagens da carteira vêm logo abaixo, numa faixa de apoio. */}
             <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
               {[
                 {
-                  label: "Empresas ativas",
+                  label: summary.active === 1 ? "Empresa ativa" : "Empresas ativas",
                   value: summary.active,
                   icon: Building2,
                   action: () => onCompanies("ativa"),
@@ -180,14 +206,6 @@ export function OverviewPanel({
                   <Button
                     variant="ghost"
                     className="h-auto min-h-11 justify-between whitespace-normal text-left"
-                    onClick={() => onCompanies("sem_responsavel")}
-                  >
-                    Distribuir empresas sem responsável
-                    <ArrowRight />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    className="h-auto min-h-11 justify-between whitespace-normal text-left"
                     onClick={onUsers}
                   >
                     Revisar acessos e convites
@@ -198,16 +216,12 @@ export function OverviewPanel({
                     className="h-auto min-h-11 justify-between whitespace-normal text-left"
                     onClick={() => onCompanies("suspensa")}
                   >
-                    Revisar {summary.suspended} empresas suspensas
+                    Empresas suspensas ({summary.suspended})
                     <ArrowRight />
                   </Button>
                 </div>
               </section>
             </div>
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <CheckCircle2 className="size-4 text-primary" />
-              Atualize os indicadores para consultar as mudanças mais recentes.
-            </p>
           </>
         )
       )}

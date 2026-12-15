@@ -1,3 +1,4 @@
+import { companyQueue, afterPrinted } from "@/lib/emission-queue";
 import { LabelWorkspaceNav } from "@/components/LabelWorkspaceNav";
 import { SidebarNav, type SidebarEntry } from "@/components/SidebarNav";
 import { SETTINGS_TABS, isSettingsTab } from "@/lib/settings-tabs";
@@ -8,7 +9,7 @@ import { ALL_COMPANIES, CompanyPicker } from "@/components/CompanyPicker";
 import { focusScope, loadCompanyFocus, saveCompanyFocus } from "@/lib/company-focus";
 import { SystemSelect } from "@/components/ui/system-select";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { addDays, format, isValid } from "date-fns";
+import { addDays, differenceInCalendarDays, format, isValid } from "date-fns";
 import {
   AlertTriangle,
   Building2,
@@ -81,6 +82,7 @@ import {
   isAgentOnline,
   LABELS_PER_JOB,
   listAgents,
+  listPrinters,
   waitForJob,
 } from "@/lib/print-queue";
 import { joinZpl } from "@/lib/zpl";
@@ -244,7 +246,7 @@ export function Workspace() {
   const [loading, setLoading] = useState(true);
   const [loadingError, setLoadingError] = useState<string | null>(null);
   const [role, setRole] = useState<AppRole | null>(null);
-  const permissions = usePermissions(role, userId);
+  const { permissions, ready: permissionsReady } = usePermissions(role, userId);
   const availableTabs = role ? tabsFor(role, permissions) : [];
   // Menu lateral do celular: aberto pelo item "Menu" da barra inferior.
   const [menuOpen, setMenuOpen] = useState(false);
@@ -268,7 +270,7 @@ export function Workspace() {
   const [focusedEntityId, setFocusedEntityId] = useState<string | null>(null);
   const [activityWarning, setActivityWarning] = useState<string | null>(null);
   const [tab, setTab] = useState<AppTab>("dashboard");
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>("aparencia");
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("conta");
   const [boardView, setBoardView] = useState<"recebidos" | "enviados">("recebidos");
   const accessScope =
     role === "admin_master"
@@ -310,7 +312,8 @@ export function Workspace() {
   const [emissionBusy, setEmissionBusy] = useState<string | null>(null);
   const emissionLock = useRef(false);
   const [photo, setPhoto] = useState<DraftPhoto | null>(null);
-  const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [savedQueue, setQueue] = useState<QueueItem[]>([]);
+  const queue = companyQueue(savedQueue, selectedClient);
   const queueRestored = useRef(false);
   const [lastFailedPrint, setLastFailedPrint] = useState<QueueItem[] | null>(null);
   const [pendingPrint, setPendingPrint] = useState<{
@@ -380,18 +383,18 @@ export function Workspace() {
   useEffect(() => {
     if (!queueKey || !queueRestored.current) return;
     try {
-      if (queue.length === 0) window.localStorage.removeItem(queueKey);
+      if (savedQueue.length === 0) window.localStorage.removeItem(queueKey);
       else
         window.localStorage.setItem(
           queueKey,
           JSON.stringify(
-            queue.map((item) => ({ ...item, label: { ...item.label, qrDataUrl: undefined } })),
+            savedQueue.map((item) => ({ ...item, label: { ...item.label, qrDataUrl: undefined } })),
           ),
         );
     } catch {
       /* Sem armazenamento local a fila continua funcionando só na sessão. */
     }
-  }, [queue, queueKey]);
+  }, [savedQueue, queueKey]);
   // QR Code apenas ilustrativo na pré-visualização; o token real é gerado ao emitir.
   useEffect(() => {
     void qrFor(newLabelToken()).then(setPreviewQr);
@@ -454,19 +457,7 @@ export function Workspace() {
                   ? "admin_master"
                   : undefined;
       setUserName(profile?.name ?? profile?.email ?? "");
-      // Tab padrão por perfil — aplicar apenas na primeira carga (evita resetar a aba após imprimir/salvar)
-      setRole((prevRole) => {
-        if (prevRole === null && currentRole) {
-          if (currentRole === "operator") setTab("dashboard");
-          else if (
-            currentRole === "admin_cliente" ||
-            currentRole === "gerente" ||
-            currentRole === "nutricionista"
-          )
-            setTab("dashboard");
-        }
-        return currentRole ?? null;
-      });
+      setRole(currentRole ?? null);
       const ownClient = profile?.client_id ?? null;
       setProfileClientId(ownClient);
       // Carteira da nutricionista
@@ -667,8 +658,10 @@ export function Workspace() {
     const pick = own ?? visibleCollaborators.find((item) => item.id === remembered);
     if (pick) setSelectedResponsible(pick.id);
   }, [selectedClient, selectedResponsible, visibleCollaborators, userId]);
-  const product = products.find((item) => item.id === selectedProduct);
-  const responsible = collaborators.find((item) => item.id === selectedResponsible);
+  const product = products.find(
+    (item) => item.id === selectedProduct && item.client_id === selectedClient && item.active,
+  );
+  const responsible = visibleCollaborators.find((item) => item.id === selectedResponsible);
   const client = clients.find((item) => item.id === selectedClient);
   const enteredShelfDays = Number(shelfDays);
   const effectiveShelfDays =
@@ -686,9 +679,8 @@ export function Workspace() {
     : calculatedExpiry;
   const expiresAtPreview = isValid(rawExpiryOverride) ? rawExpiryOverride : calculatedExpiry;
   const expiresOn = product ? format(expiresAtPreview, "dd/MM/yyyy 'às' HH:mm") : "—";
-  const emissionError = /não foi possível|não encontrada|confira|selecione|exige|falha/i.test(
-    message,
-  );
+  const emissionError =
+    /desligado|não foi possível|não encontrada|confira|selecione|exige|falha/i.test(message);
   const emissionReady = Boolean(
     client &&
     product &&
@@ -724,7 +716,8 @@ export function Workspace() {
   };
 
   useEffect(() => {
-    if (loading || !role || !userId || appliedEntry.current === entryKey) return;
+    if (loading || !permissionsReady || !role || !userId || appliedEntry.current === entryKey)
+      return;
     const requested = workspaceSearch(JSON.parse(entryKey));
     appliedEntry.current = entryKey;
     setEntryError("");
@@ -732,7 +725,24 @@ export function Workspace() {
       window.location.assign(masterCompaniesUrl(requested.registro ?? requested.empresa));
       return;
     }
-    if (!requested.painel || !tabsFor(role, permissions).includes(requested.painel)) return;
+    if (!requested.painel) {
+      if (!requested.empresa && !requested.registro) {
+        setTab((current) =>
+          current !== "dashboard"
+            ? current
+            : role === "nutricionista"
+              ? "carteira"
+              : role === "operator" && permissions.emitir
+                ? "emit"
+                : "dashboard",
+        );
+      }
+      return;
+    }
+    if (!tabsFor(role, permissions).includes(requested.painel)) {
+      setEntryError("Seu perfil não tem acesso a esta tela.");
+      return;
+    }
     const allowed =
       role === "admin_master"
         ? null
@@ -747,7 +757,7 @@ export function Workspace() {
     }
     setTab(requested.painel);
     if (requested.painel === "settings" && isSettingsTab(requested.aba))
-      setSettingsTab(requested.aba);
+      setSettingsTab(requested.aba === "aparencia" ? "conta" : requested.aba);
     if (
       requested.painel === "mural" &&
       (requested.aba === "recebidos" || requested.aba === "enviados")
@@ -777,9 +787,9 @@ export function Workspace() {
         });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a empresa atual só serve para o aviso de troca
-  }, [loading, role, userId, entryKey, carteira, profileClientId, permissions]);
+  }, [loading, permissionsReady, role, userId, entryKey, carteira, profileClientId, permissions]);
 
-  if (loading)
+  if (loading || (role && userId && !permissionsReady && !loadingError))
     return (
       <main className="grid min-h-screen place-items-center bg-background">
         <p className="font-semibold text-muted-foreground">Preparando sua estação…</p>
@@ -906,6 +916,12 @@ export function Workspace() {
   const selectClient = (id: string) => {
     setSelectedClient(id);
     setSelectedProduct("");
+    setProducts([]);
+    setStorage("");
+    setSector("");
+    setKind("aberto");
+    setPhoto(null);
+    setQuantity("1");
     setSelectedResponsible("");
     setLabelDraft(null);
     setLot("");
@@ -925,8 +941,9 @@ export function Workspace() {
       ["history", "Histórico"],
     ] as const
   ).filter(([id]) => availableTabs.includes(id));
+  const groupPeople = availableTabs.includes("team") && availableTabs.includes("access");
   const navEntries: SidebarEntry[] = navItems
-    .filter((item) => availableTabs.includes(item.id))
+    .filter((item) => availableTabs.includes(item.id) && !(groupPeople && item.id === "access"))
     .map((item) => {
       const entry: SidebarEntry = {
         id: item.id,
@@ -935,6 +952,24 @@ export function Workspace() {
         selected: tab === item.id || (item.id === "validades" && isLabelTab(tab)),
         onSelect: () => navigateTab(item.id),
       };
+      if (groupPeople && item.id === "team") {
+        entry.label = "Pessoas";
+        entry.selected = tab === "team" || tab === "access";
+        entry.children = [
+          {
+            id: "team",
+            label: "Responsáveis",
+            selected: tab === "team",
+            onSelect: () => navigateTab("team"),
+          },
+          {
+            id: "access",
+            label: "Usuários e acessos",
+            selected: tab === "access",
+            onSelect: () => navigateTab("access"),
+          },
+        ];
+      }
       if (item.id === "validades") {
         entry.onSelect = () => navigateTab(labelSteps[0]?.[0] ?? "validades");
         entry.badge = { count: urgentCount, label: `${urgentCount} vencidas ou vencendo hoje` };
@@ -951,15 +986,17 @@ export function Workspace() {
           label: `${criticalCompanies} empresas em situação crítica`,
         };
       if (item.id === "settings")
-        entry.children = SETTINGS_TABS.map((section) => ({
-          id: section.id,
-          label: section.label,
-          selected: tab === "settings" && settingsTab === section.id,
-          onSelect: () => {
-            setSettingsTab(section.id);
-            navigateTab("settings");
-          },
-        }));
+        entry.children = SETTINGS_TABS.filter((section) => section.id !== "aparencia").map(
+          (section) => ({
+            id: section.id,
+            label: section.label,
+            selected: tab === "settings" && settingsTab === section.id,
+            onSelect: () => {
+              setSettingsTab(section.id);
+              navigateTab("settings");
+            },
+          }),
+        );
       if (item.id === "mural") {
         const unread = {
           count: board.unread.length,
@@ -1150,13 +1187,20 @@ export function Workspace() {
     }
   };
 
+  // Itens que continuam na fila devem ser corrigidos ou reenviados pela própria fila.
+  const keepRetry = (items: QueueItem[]) =>
+    setLastFailedPrint(items.some((item) => queue.some((q) => q.id === item.id)) ? null : items);
   const dispatchPrint = async (items: QueueItem[]) => {
     if (items.length === 0) return false;
-    const useNetworkQueue =
-      printerSettings.connection === "wifi" && Boolean(printerSettings.printerId);
+    if (items.some((item) => item.client_id !== selectedClient)) {
+      setMessage("Selecione a empresa da fila antes de imprimir.");
+      return false;
+    }
+    const useNetworkQueue = printerSettings.connection === "wifi";
+    if (useNetworkQueue && !(await printerMatches(selectedClient))) return false;
     // Sem agente conectado nada seria impresso: avisa antes de registrar etiquetas que ficariam órfãs.
     if (useNetworkQueue && !(await networkAgentOnline(items[0].client_id))) {
-      setLastFailedPrint(items);
+      keepRetry(items);
       setMessage(
         "O agente de impressão está desligado. Abra o programa no computador da impressora e tente novamente.",
       );
@@ -1192,7 +1236,7 @@ export function Workspace() {
       .insert(rows as never)
       .select("id,client_id,product_name");
     if (error) {
-      setLastFailedPrint(items);
+      keepRetry(items);
       setMessage("Não foi possível registrar a etiqueta. Verifique seu acesso.");
       return false;
     }
@@ -1211,7 +1255,7 @@ export function Workspace() {
       printerSettings,
     );
     if (!ok) {
-      setLastFailedPrint(items);
+      keepRetry(items);
       await markPrintFailed(created, "impressora_indisponivel");
       setMessage(PRINTER_NOT_FOUND_MESSAGE);
       return false;
@@ -1219,13 +1263,31 @@ export function Workspace() {
     setMessage(
       `${units.length} etiqueta(s) enviada(s) para a impressora. Confirme abaixo se a impressão saiu correta.`,
     );
-    setPendingPrint({ rows: created, total: created.length, product: lastLabel.product });
+    setPendingPrint({
+      rows: created,
+      total: created.length,
+      product: items.length > 1 ? items.length + " itens da fila" : lastLabel.product,
+    });
     setLabel(lastLabel);
     setLastFailedPrint(null);
     await refresh();
     return true;
   };
 
+  const printerMatches = async (id: string) => {
+    try {
+      if (
+        id &&
+        printerSettings.printerId &&
+        (await listPrinters(id)).some((p) => p.id === printerSettings.printerId)
+      )
+        return true;
+      setMessage("Selecione uma impressora desta empresa em Configurações → Impressão.");
+    } catch {
+      setMessage("Não foi possível verificar a impressora. Confira a conexão e tente novamente.");
+    }
+    return false;
+  };
   const networkAgentOnline = async (clientId: string) => {
     try {
       return (await listAgents(clientId)).some((a) => isAgentOnline(a));
@@ -1242,21 +1304,29 @@ export function Workspace() {
   ) => {
     const { w, h } = sizeMm(printerSettings.size);
     for (let start = 0; start < labels.length; start += LABELS_PER_JOB) {
-      const slice = labels.slice(start, start + LABELS_PER_JOB);
-      const zpl = joinZpl(
-        await Promise.all(
-          slice.map((l) => renderLabelZpl(l, { widthMm: w, heightMm: h }, BUILTIN_LAYOUTS[0])),
-        ),
-      );
-      const jobId = await enqueueJob({
-        clientId,
-        printerId: printerSettings.printerId,
-        payload: zpl,
-        labelIds: ids.slice(start, start + LABELS_PER_JOB),
-        userId: userId ?? "",
-      });
-      const result = await waitForJob(jobId);
-      if (!result.ok) return { ...result, printed: start };
+      try {
+        const slice = labels.slice(start, start + LABELS_PER_JOB);
+        const zpl = joinZpl(
+          await Promise.all(
+            slice.map((l) => renderLabelZpl(l, { widthMm: w, heightMm: h }, BUILTIN_LAYOUTS[0])),
+          ),
+        );
+        const jobId = await enqueueJob({
+          clientId,
+          printerId: printerSettings.printerId,
+          payload: zpl,
+          labelIds: ids.slice(start, start + LABELS_PER_JOB),
+          userId: userId ?? "",
+        });
+        const result = await waitForJob(jobId);
+        if (!result.ok) return { ...result, printed: start };
+      } catch {
+        return {
+          ok: false as const,
+          reason: "Não foi possível confirmar o envio. Confira a impressão antes de repetir.",
+          printed: start,
+        };
+      }
     }
     return { ok: true as const, printed: labels.length };
   };
@@ -1281,6 +1351,7 @@ export function Workspace() {
     const printedRows = created.slice(0, result.printed);
     const failedRows = created.slice(result.printed);
     // O agente só marca "enviada" depois que a impressora recebeu os dados: isso dispensa a confirmação manual.
+    let confirmationFailed = false;
     if (printedRows.length > 0) {
       const { error } = await supabase
         .from("issued_labels")
@@ -1294,6 +1365,7 @@ export function Workspace() {
           printedRows.map((r) => r.id),
         )
         .eq("print_status", "preparada");
+      confirmationFailed = Boolean(error);
       if (!error)
         await Promise.all(
           printedRows.map((r) =>
@@ -1303,14 +1375,19 @@ export function Workspace() {
     }
     if (!result.ok) {
       await markPrintFailed(failedRows, "falha_agente_rede").catch(() => undefined);
-      setLastFailedPrint(items);
+      setQueue((current) => afterPrinted(current, items, printedRows.length));
+      keepRetry(afterPrinted(items, items, printedRows.length));
       setMessage(
-        `${result.reason}${printedRows.length > 0 ? ` ${printedRows.length} etiqueta(s) já tinham saído; reimprima apenas as demais pelo histórico.` : ""}`,
+        `${result.reason}${printedRows.length > 0 ? ` ${printedRows.length} etiqueta(s) já tinham saído; confira a saída antes de repetir as restantes.` : ""}`,
       );
       await refresh();
       return false;
     }
-    setMessage(`${labels.length} etiqueta(s) impressas e registradas no controle de validades.`);
+    setMessage(
+      confirmationFailed
+        ? "Impressão enviada, mas houve falha na confirmação. Confira o histórico antes de repetir."
+        : `${labels.length} etiqueta(s) impressas e registradas no controle de validades.`,
+    );
     setLabel(lastLabel);
     setLastFailedPrint(null);
     await refresh();
@@ -1434,7 +1511,7 @@ export function Workspace() {
     setMessage("");
     setLastFailedPrint(null);
     const ok = await dispatchPrint(queue);
-    if (ok) setQueue([]);
+    if (ok) setQueue((current) => afterPrinted(current, queue, Infinity));
   };
 
   const retryLastPrint = async () => {
@@ -1460,7 +1537,8 @@ export function Workspace() {
       token,
       qrDataUrl: await qrFor(token),
     };
-    if (printerSettings.connection === "wifi" && printerSettings.printerId) {
+    if (printerSettings.connection === "wifi") {
+      if (!(await printerMatches(selectedClient))) return;
       const cid = client?.id;
       if (!cid || !(await networkAgentOnline(cid))) {
         setMessage(
@@ -1490,6 +1568,7 @@ export function Workspace() {
 
   /** Reimpressão preserva o token original: a etiqueta física continua sendo a mesma. */
   const reprintLabel = async (record: LabelRecord) => {
+    if (!permissions.emitir) return;
     const openedAt = record.opened_at
       ? new Date(record.opened_at)
       : new Date(`${record.opened_on}T12:00:00`);
@@ -1538,6 +1617,12 @@ export function Workspace() {
     if (company) switchCompany(record.client_id);
     setSelectedClient(record.client_id);
     setSelectedProduct(record.product_id ?? "");
+    setPhoto(null);
+    const days = differenceInCalendarDays(
+      new Date(record.expires_on + "T12:00:00"),
+      new Date(record.opened_on + "T12:00:00"),
+    );
+    setShelfDays(Number.isFinite(days) && days >= 0 ? String(days) : "");
     setSelectedResponsible(record.responsible_id ?? "");
     setOpenedOn(record.opened_on);
     setOpenedTime(
@@ -1588,6 +1673,7 @@ export function Workspace() {
         }
       />
       <LabelDetails
+        canEmit={permissions.emitir}
         canDiscard={permissions.descartar}
         labelId={detailLabelId}
         action={detailAction?.source === "activity" ? null : detailAction}
@@ -1731,25 +1817,28 @@ export function Workspace() {
               </Button>
             </div>
           )}
-          {tab === "dashboard" && importantUnread.length > 0 && (
-            <div className="board-alert mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4">
-              <span className="flex min-w-0 items-center gap-3">
-                <Megaphone className="size-5 shrink-0" aria-hidden="true" />
-                <span className="min-w-0">
-                  <strong className="block truncate text-sm font-semibold">
-                    {importantUnread[0].title}
-                  </strong>
-                  <span className="block text-xs text-muted-foreground">
-                    Recado importante de {importantUnread[0].author_name || "TiNutri"}
-                    {importantUnread.length > 1 ? ` e mais ${importantUnread.length - 1}` : ""}
+          {(tab === "dashboard" ||
+            (role === "nutricionista" && tab === "carteira") ||
+            (role === "operator" && tab === "emit" && !product)) &&
+            importantUnread.length > 0 && (
+              <div className="board-alert mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4">
+                <span className="flex min-w-0 items-center gap-3">
+                  <Megaphone className="size-5 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <strong className="block truncate text-sm font-semibold">
+                      {importantUnread[0].title}
+                    </strong>
+                    <span className="block text-xs text-muted-foreground">
+                      Recado importante de {importantUnread[0].author_name || "TiNutri"}
+                      {importantUnread.length > 1 ? ` e mais ${importantUnread.length - 1}` : ""}
+                    </span>
                   </span>
                 </span>
-              </span>
-              <Button variant="outline" onClick={() => navigateTab("mural")}>
-                Ler no mural
-              </Button>
-            </div>
-          )}
+                <Button variant="outline" onClick={() => navigateTab("mural")}>
+                  Ler no mural
+                </Button>
+              </div>
+            )}
           {tab === "dashboard" && (
             <OperationalDashboard
               canEmit={permissions.emitir}
@@ -1777,7 +1866,25 @@ export function Workspace() {
           {isLabelTab(tab) && <LabelWorkspaceNav tab={tab} />}
           {tab === "emit" && (
             <section className="emission-page space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>
+                  {printerSettings.connection === "wifi" ? "Rede" : "Impressão pelo navegador"} ·{" "}
+                  {printerSettings.size.replace("x", " × ")} mm
+                </span>
+                <Button
+                  variant="ghost"
+                  disabled={Boolean(emissionBusy)}
+                  onClick={() => {
+                    setSettingsTab("impressao");
+                    navigateTab("settings");
+                  }}
+                >
+                  <Printer />
+                  Configurar impressão
+                </Button>
+              </div>
               <EmissionPrinterPicker
+                key={selectedClient}
                 clientId={selectedClient}
                 connection={printerSettings.connection}
                 printerId={printerSettings.printerId}
@@ -1814,6 +1921,7 @@ export function Workspace() {
                       </EmitField>
                       <EmissionProductPicker
                         key={selectedClient}
+                        userId={userId}
                         clientId={selectedClient}
                         value={selectedProduct}
                         disabled={!selectedClient}
@@ -1824,7 +1932,12 @@ export function Workspace() {
                           setProducts(selected ? [selected] : []);
                           setLot("");
                           setLabelDraft(null);
-                          setShelfDays(selected ? String(shelfDaysFor(selected, storage)) : "");
+                          const nextStorage = selected?.storage_condition ?? "";
+                          setKind(selected?.label_kind ?? "aberto");
+                          setStorage(nextStorage);
+                          setPhoto(null);
+                          setQuantity("1");
+                          setShelfDays(selected ? String(shelfDaysFor(selected, nextStorage)) : "");
                         }}
                       />
                       <EmitField label="Responsável">
@@ -1833,6 +1946,13 @@ export function Workspace() {
                           disabled={!selectedClient}
                           onChange={(e) => {
                             setSelectedResponsible(e.target.value);
+                            const name = visibleCollaborators.find(
+                              (item) => item.id === e.target.value,
+                            )?.name;
+                            if (name)
+                              setLabelDraft((draft) =>
+                                draft ? { ...draft, responsible: name } : draft,
+                              );
                             try {
                               window.localStorage.setItem(
                                 `tinutri.last-responsible.${selectedClient}`,
@@ -1864,197 +1984,212 @@ export function Workspace() {
                         </SystemSelect>
                       </EmitField>
                     </div>
-                    <div className="emit-group-title">
-                      <span>2</span>
-                      <h2>Validade e conservação</h2>
-                    </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <EmitField label="Data de manipulação/abertura">
-                        <SystemDate
-                          required
-                          value={openedOn}
-                          onChange={(e) => setOpenedOn(e.target.value)}
-                        />
-                      </EmitField>
-                      <EmitField label="Hora">
-                        <input
-                          type="time"
-                          value={openedTime}
-                          onChange={(e) => setOpenedTime(e.target.value)}
-                        />
-                      </EmitField>
-                    </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <EmitField label="Validade após abertura (dias)" hint="Editável">
-                        <input
-                          type="number"
-                          min={0}
-                          max={3650}
-                          value={shelfDays}
-                          onChange={(e) => setShelfDays(e.target.value)}
-                          placeholder={product ? String(product.shelf_life_days) : "0"}
-                        />
-                      </EmitField>
-                      <div className="emit-expiry rounded-xl border bg-secondary/40 p-4">
-                        <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                          Validade calculada
-                        </span>
-                        <strong className="mt-1 block text-xl text-primary">{expiresOn}</strong>
-                      </div>
-                    </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <EmitField label="Conservação">
-                        <SystemSelect
-                          value={storage}
-                          onChange={(e) => {
-                            setStorage(e.target.value);
-                            if (product)
-                              setShelfDays(String(shelfDaysFor(product, e.target.value)));
-                          }}
-                        >
-                          <option value="">Não informar</option>
-                          {STORAGE_PRESETS.map((s) => (
-                            <option key={s} value={s}>
-                              {s}
-                            </option>
-                          ))}
-                        </SystemSelect>
-                      </EmitField>
-                      <EmitField label="Setor / local" hint="Opcional">
-                        <input
-                          maxLength={40}
-                          value={sector}
-                          onChange={(e) => setSector(e.target.value)}
-                          placeholder="Ex.: Cozinha quente"
-                        />
-                      </EmitField>
-                    </div>
-                    {product?.requires_lot && (
-                      <EmitField label="Número do lote" hint="Obrigatório para este produto">
-                        <input
-                          value={lot}
-                          maxLength={80}
-                          onChange={(e) => setLot(e.target.value)}
-                          placeholder="Ex.: 4587"
-                        />
-                      </EmitField>
-                    )}
-                    {product?.requires_inspection && (
-                      <div className="rounded-2xl border border-primary/20 bg-secondary p-4 text-sm">
-                        <ShieldCheck className="mr-2 inline size-5 text-primary" />
-                        <strong>{product.inspection_type}/registro:</strong>{" "}
-                        {product.inspection_number}
-                      </div>
-                    )}
-                    <LabelPhotoField
-                      photo={photo}
-                      onChange={setPhoto}
-                      disabled={Boolean(emissionBusy)}
-                    />
-                    <div className="emit-group-title">
-                      <span>3</span>
-                      <h2>Quantidade e impressão</h2>
-                    </div>
-                    <div>
-                      <EmitField label="Quantidade de etiquetas" hint="1 a 200">
-                        <input
-                          type="number"
-                          min={1}
-                          max={200}
-                          step={1}
-                          value={quantity}
-                          onChange={(e) => setQuantity(e.target.value)}
-                        />
-                      </EmitField>
-                      <div
-                        className="mt-2 flex gap-2"
-                        role="group"
-                        aria-label="Quantidades rápidas"
-                      >
-                        {[1, 5, 10].map((count) => (
-                          <button
-                            key={count}
-                            type="button"
-                            className="emit-count"
-                            aria-pressed={quantity === String(count)}
-                            onClick={() => setQuantity(String(count))}
-                          >
-                            {count} etiqueta{count === 1 ? "" : "s"}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {product && responsible && !labelDraft && (
-                      <Button
-                        variant="outline"
-                        className="w-full"
-                        onClick={() =>
-                          setLabelDraft({
-                            product: product.name,
-                            responsible: responsible.name,
-                            opened: openedOn,
-                            expires: format(expiresAtPreview, "yyyy-MM-dd"),
-                            lot,
-                          })
-                        }
-                      >
-                        <Pencil /> Editar etiqueta antes de imprimir
-                      </Button>
-                    )}
-                    {labelDraft && (
-                      <div className="grid gap-4 rounded-2xl border bg-secondary/50 p-4 sm:grid-cols-2">
-                        <div className="sm:col-span-2">
-                          <EmitField label="Nome na etiqueta">
+                    {product && (
+                      <>
+                        <div className="emit-group-title">
+                          <span>2</span>
+                          <h2>Validade e conservação</h2>
+                        </div>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <EmitField label="Data de manipulação/abertura">
+                            <SystemDate
+                              required
+                              value={openedOn}
+                              onChange={(e) => setOpenedOn(e.target.value)}
+                            />
+                          </EmitField>
+                          <EmitField label="Hora">
                             <input
-                              maxLength={120}
-                              value={labelDraft.product}
-                              onChange={(e) =>
-                                setLabelDraft({ ...labelDraft, product: e.target.value })
-                              }
+                              type="time"
+                              value={openedTime}
+                              onChange={(e) => setOpenedTime(e.target.value)}
                             />
                           </EmitField>
                         </div>
-                        <EmitField label="Aberto em">
-                          <SystemDate
-                            required
-                            value={labelDraft.opened}
-                            onChange={(e) =>
-                              setLabelDraft({ ...labelDraft, opened: e.target.value })
-                            }
-                          />
-                        </EmitField>
-                        <EmitField label="Validade">
-                          <SystemDate
-                            required
-                            value={labelDraft.expires}
-                            onChange={(e) =>
-                              setLabelDraft({ ...labelDraft, expires: e.target.value })
-                            }
-                          />
-                        </EmitField>
-                        <EmitField label="Lote">
-                          <input
-                            maxLength={80}
-                            value={labelDraft.lot}
-                            onChange={(e) => setLabelDraft({ ...labelDraft, lot: e.target.value })}
-                          />
-                        </EmitField>
-                        <EmitField label="Responsável">
-                          <input
-                            maxLength={120}
-                            value={labelDraft.responsible}
-                            onChange={(e) =>
-                              setLabelDraft({ ...labelDraft, responsible: e.target.value })
-                            }
-                          />
-                        </EmitField>
-                        <div className="sm:col-span-2">
-                          <Button variant="ghost" size="sm" onClick={() => setLabelDraft(null)}>
-                            Cancelar edição
-                          </Button>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <EmitField label="Validade após abertura (dias)" hint="Editável">
+                            <input
+                              type="number"
+                              min={0}
+                              max={3650}
+                              value={shelfDays}
+                              onChange={(e) => setShelfDays(e.target.value)}
+                              placeholder={product ? String(product.shelf_life_days) : "0"}
+                            />
+                          </EmitField>
+                          <div className="emit-expiry rounded-xl border bg-secondary/40 p-4">
+                            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                              Validade calculada
+                            </span>
+                            <strong className="mt-1 block text-xl text-primary">{expiresOn}</strong>
+                          </div>
                         </div>
-                      </div>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <EmitField label="Conservação">
+                            <SystemSelect
+                              value={storage}
+                              onChange={(e) => {
+                                setStorage(e.target.value);
+                                if (product)
+                                  setShelfDays(String(shelfDaysFor(product, e.target.value)));
+                              }}
+                            >
+                              <option value="">Não informar</option>
+                              {storage && !STORAGE_PRESETS.includes(storage) && (
+                                <option value={storage}>{storage}</option>
+                              )}
+                              {STORAGE_PRESETS.map((s) => (
+                                <option key={s} value={s}>
+                                  {s}
+                                </option>
+                              ))}
+                            </SystemSelect>
+                          </EmitField>
+                          <EmitField label="Setor / local" hint="Opcional">
+                            <input
+                              maxLength={40}
+                              value={sector}
+                              onChange={(e) => setSector(e.target.value)}
+                              placeholder="Ex.: Cozinha quente"
+                            />
+                          </EmitField>
+                        </div>
+                        {product?.requires_lot && (
+                          <EmitField label="Número do lote" hint="Obrigatório para este produto">
+                            <input
+                              value={labelDraft?.lot ?? lot}
+                              maxLength={80}
+                              onChange={(e) => {
+                                const value = e.target.value;
+                                setLot(value);
+                                setLabelDraft((draft) =>
+                                  draft ? { ...draft, lot: value } : draft,
+                                );
+                              }}
+                              placeholder="Ex.: 4587"
+                            />
+                          </EmitField>
+                        )}
+                        {product?.requires_inspection && (
+                          <div className="rounded-2xl border border-primary/20 bg-secondary p-4 text-sm">
+                            <ShieldCheck className="mr-2 inline size-5 text-primary" />
+                            <strong>{product.inspection_type}/registro:</strong>{" "}
+                            {product.inspection_number}
+                          </div>
+                        )}
+                        <LabelPhotoField
+                          photo={photo}
+                          onChange={setPhoto}
+                          disabled={Boolean(emissionBusy)}
+                        />
+                        <div className="emit-group-title">
+                          <span>3</span>
+                          <h2>Quantidade e impressão</h2>
+                        </div>
+                        <div>
+                          <EmitField label="Quantidade de etiquetas" hint="1 a 200">
+                            <input
+                              type="number"
+                              min={1}
+                              max={200}
+                              step={1}
+                              value={quantity}
+                              onChange={(e) => setQuantity(e.target.value)}
+                            />
+                          </EmitField>
+                          <div
+                            className="mt-2 flex gap-2"
+                            role="group"
+                            aria-label="Quantidades rápidas"
+                          >
+                            {[1, 5, 10].map((count) => (
+                              <button
+                                key={count}
+                                type="button"
+                                className="emit-count"
+                                aria-pressed={quantity === String(count)}
+                                onClick={() => setQuantity(String(count))}
+                              >
+                                {count} etiqueta{count === 1 ? "" : "s"}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {product && responsible && !labelDraft && (
+                          <Button
+                            variant="outline"
+                            className="w-full"
+                            onClick={() =>
+                              setLabelDraft({
+                                product: product.name,
+                                responsible: responsible.name,
+                                opened: openedOn,
+                                expires: format(expiresAtPreview, "yyyy-MM-dd"),
+                                lot,
+                              })
+                            }
+                          >
+                            <Pencil /> Editar etiqueta antes de imprimir
+                          </Button>
+                        )}
+                        {labelDraft && (
+                          <div className="grid gap-4 rounded-2xl border bg-secondary/50 p-4 sm:grid-cols-2">
+                            <div className="sm:col-span-2">
+                              <EmitField label="Nome na etiqueta">
+                                <input
+                                  maxLength={120}
+                                  value={labelDraft.product}
+                                  onChange={(e) =>
+                                    setLabelDraft({ ...labelDraft, product: e.target.value })
+                                  }
+                                />
+                              </EmitField>
+                            </div>
+                            <EmitField label="Aberto em">
+                              <SystemDate
+                                required
+                                value={labelDraft.opened}
+                                onChange={(e) =>
+                                  setLabelDraft({ ...labelDraft, opened: e.target.value })
+                                }
+                              />
+                            </EmitField>
+                            <EmitField label="Validade">
+                              <SystemDate
+                                required
+                                value={labelDraft.expires}
+                                onChange={(e) =>
+                                  setLabelDraft({ ...labelDraft, expires: e.target.value })
+                                }
+                              />
+                            </EmitField>
+                            <EmitField label="Lote">
+                              <input
+                                maxLength={80}
+                                value={labelDraft.lot}
+                                onChange={(e) =>
+                                  setLabelDraft({ ...labelDraft, lot: e.target.value })
+                                }
+                              />
+                            </EmitField>
+                            <EmitField label="Responsável">
+                              <input
+                                maxLength={120}
+                                value={labelDraft.responsible}
+                                onChange={(e) =>
+                                  setLabelDraft({ ...labelDraft, responsible: e.target.value })
+                                }
+                              />
+                            </EmitField>
+                            <div className="sm:col-span-2">
+                              <Button variant="ghost" size="sm" onClick={() => setLabelDraft(null)}>
+                                Cancelar edição
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </>
                     )}
                   </fieldset>
                   {pendingPrint && (
@@ -2062,7 +2197,9 @@ export function Workspace() {
                       role="alert"
                       className="mt-5 rounded-2xl border border-primary/30 bg-secondary/50 p-4"
                     >
-                      <strong className="block text-sm">A impressão saiu correta?</strong>
+                      <strong className="block text-sm">
+                        A impressão de {companyName(pendingPrint.rows[0].client_id)} saiu correta?
+                      </strong>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {pendingPrint.total} etiqueta(s) de {pendingPrint.product} aguardando
                         confirmação. A saída só entra no controle de validades depois do seu “Sim”.
@@ -2091,37 +2228,41 @@ export function Workspace() {
                       className={`emit-feedback mt-4 flex flex-wrap items-center justify-between gap-2 ${emissionError ? "clients-error" : "clients-notice"}`}
                     >
                       <span className="min-w-0 flex-1">{message}</span>
-                      {lastFailedPrint && lastFailedPrint.length > 0 && (
-                        <Button
-                          variant="kitchen"
-                          size="sm"
-                          disabled={Boolean(emissionBusy) || Boolean(pendingPrint)}
-                          onClick={() => void performEmission("retry", retryLastPrint)}
-                        >
-                          <Printer /> Tentar novamente
-                        </Button>
-                      )}
+                      {lastFailedPrint &&
+                        lastFailedPrint.length > 0 &&
+                        lastFailedPrint[0].client_id === selectedClient && (
+                          <Button
+                            variant="kitchen"
+                            size="sm"
+                            disabled={Boolean(emissionBusy) || Boolean(pendingPrint)}
+                            onClick={() => void performEmission("retry", retryLastPrint)}
+                          >
+                            <Printer /> Tentar novamente
+                          </Button>
+                        )}
                     </div>
                   )}
-                  <div className="emit-actions mt-5 grid grid-cols-2 gap-2 border-t pt-5">
-                    <Button
-                      variant="outline"
-                      className="min-h-12 w-full"
-                      disabled={!emissionReady || Boolean(emissionBusy)}
-                      onClick={() => void performEmission("add", addToQueue)}
-                    >
-                      <ListPlus />
-                      {emissionBusy === "add" ? "Adicionando…" : "Adicionar à fila"}
-                    </Button>
-                    <Button
-                      className="dashboard-primary min-h-12 w-full"
-                      disabled={!emissionReady || Boolean(emissionBusy) || Boolean(pendingPrint)}
-                      onClick={() => void performEmission("now", printNow)}
-                    >
-                      <Printer />
-                      {emissionBusy === "now" ? "Preparando impressão…" : "Imprimir agora"}
-                    </Button>
-                  </div>
+                  {product && (
+                    <div className="emit-actions mt-5 grid grid-cols-2 gap-2 border-t pt-5">
+                      <Button
+                        variant="outline"
+                        className="min-h-12 w-full"
+                        disabled={!emissionReady || Boolean(emissionBusy)}
+                        onClick={() => void performEmission("add", addToQueue)}
+                      >
+                        <ListPlus />
+                        {emissionBusy === "add" ? "Adicionando…" : "Adicionar à fila"}
+                      </Button>
+                      <Button
+                        className="dashboard-primary min-h-12 w-full"
+                        disabled={!emissionReady || Boolean(emissionBusy) || Boolean(pendingPrint)}
+                        onClick={() => void performEmission("now", printNow)}
+                      >
+                        <Printer />
+                        {emissionBusy === "now" ? "Preparando impressão…" : "Imprimir agora"}
+                      </Button>
+                    </div>
+                  )}
                   <p role="status" className="mt-3 text-xs leading-relaxed text-muted-foreground">
                     {pendingPrint
                       ? "Confirme o resultado da impressão antes de enviar outras etiquetas."
@@ -2132,47 +2273,61 @@ export function Workspace() {
                 </div>
                 <aside className="emit-preview-column min-w-0 space-y-4">
                   <div className="emit-preview-card rounded-2xl border bg-card p-5">
-                    <h2 className="text-sm font-semibold">Pré-visualização</h2>
-                    <p className="mt-1 mb-4 text-xs text-muted-foreground">
-                      {client ? (
-                        <>
-                          Para{" "}
-                          <strong className="font-semibold text-foreground">{client.name}</strong> ·{" "}
-                          {printerSettings.size.replace("x", " × ")} mm
-                        </>
-                      ) : (
-                        <>
-                          {printerSettings.size.replace("x", " × ")} mm · Atualizada conforme o
-                          preenchimento
-                        </>
-                      )}
-                    </p>
-                    <div className="emit-paper flex justify-center rounded-xl bg-muted/40 py-5">
-                      <LabelPreview
-                        label={previewLabel}
-                        widthMm={sizeMm(printerSettings.size).w}
-                        heightMm={sizeMm(printerSettings.size).h}
-                        scale={printerSettings.size === "50x30" ? 0.78 : 1}
-                      />
-                    </div>
+                    {product ? (
+                      <>
+                        <h2 className="text-sm font-semibold">Pré-visualização</h2>
+                        <p className="mt-1 mb-4 text-xs text-muted-foreground">
+                          {client ? (
+                            <>
+                              Para{" "}
+                              <strong className="font-semibold text-foreground">
+                                {client.name}
+                              </strong>{" "}
+                              · {printerSettings.size.replace("x", " × ")} mm
+                            </>
+                          ) : (
+                            <>
+                              {printerSettings.size.replace("x", " × ")} mm · Atualizada conforme o
+                              preenchimento
+                            </>
+                          )}
+                        </p>
+                        <div className="emit-paper flex justify-center rounded-xl bg-muted/40 py-5">
+                          <LabelPreview
+                            label={previewLabel}
+                            widthMm={sizeMm(printerSettings.size).w}
+                            heightMm={sizeMm(printerSettings.size).h}
+                            scale={printerSettings.size === "50x30" ? 0.78 : 1}
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <p className="mt-3 text-sm text-muted-foreground">
+                        Escolha um produto para conferir a etiqueta antes de imprimir.
+                      </p>
+                    )}
                     {label && (
                       <p className="mt-3 text-xs text-muted-foreground">
                         Última enviada: <strong className="font-medium">{label.product}</strong>
                       </p>
                     )}
                   </div>
-                  <div className="rounded-2xl border bg-card p-4 shadow-sm">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-sm font-semibold">Fila de impressão</h2>
-                      <span className="text-xs font-semibold text-muted-foreground">
-                        {queue.length} item(ns)
-                      </span>
-                    </div>
-                    {queue.length === 0 ? (
-                      <p className="mt-3 text-sm text-muted-foreground">
-                        Adicione etiquetas à fila para imprimir várias de uma vez.
-                      </p>
-                    ) : (
+                  {savedQueue.length > queue.length && (
+                    <p className="text-xs text-muted-foreground">
+                      Há itens em outra empresa. Troque de empresa para ver a fila correspondente.
+                    </p>
+                  )}
+                  {queue.length > 0 && (
+                    <div className="rounded-2xl border bg-card p-4 shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-sm font-semibold">
+                          Fila de impressão · {client?.name}
+                        </h2>
+                        <span className="text-xs font-semibold text-muted-foreground">
+                          {queue.length} item(ns)
+                        </span>
+                      </div>
+
                       <ul className="emit-queue-list mt-3 space-y-2">
                         {queue.map((it) => (
                           <li
@@ -2209,21 +2364,22 @@ export function Workspace() {
                           </li>
                         ))}
                       </ul>
-                    )}
-                    <Button
-                      size="lg"
-                      className="dashboard-primary mt-3 w-full"
-                      disabled={
-                        queue.length === 0 || Boolean(emissionBusy) || Boolean(pendingPrint)
-                      }
-                      onClick={() => void performEmission("queue", printQueue)}
-                    >
-                      <Printer />
-                      {emissionBusy === "queue"
-                        ? "Preparando lote…"
-                        : `Imprimir fila (${queue.reduce((sum, it) => sum + it.copies, 0)})`}
-                    </Button>
-                  </div>
+
+                      <Button
+                        size="lg"
+                        className="dashboard-primary mt-3 w-full"
+                        disabled={
+                          queue.length === 0 || Boolean(emissionBusy) || Boolean(pendingPrint)
+                        }
+                        onClick={() => void performEmission("queue", printQueue)}
+                      >
+                        <Printer />
+                        {emissionBusy === "queue"
+                          ? "Preparando lote…"
+                          : `Imprimir fila (${queue.reduce((sum, it) => sum + it.copies, 0)})`}
+                      </Button>
+                    </div>
+                  )}
                 </aside>
               </div>
             </section>
@@ -2317,12 +2473,15 @@ export function Workspace() {
             )}
             {tab === "carteira" && (role === "admin_master" || role === "nutricionista") && (
               <PortfolioPanel
-                onOpenValidities={(id) => {
+                onOpenValidities={(id, expired) => {
                   switchCompany(id);
-                  setValidityWindow("all");
+                  setValidityWindow(expired ? "expired" : "all");
                   setTab("validades");
                 }}
-                onOpenCare={() => navigateTab("acompanhamento")}
+                onOpenCare={(id) => {
+                  switchCompany(id);
+                  navigateTab("acompanhamento");
+                }}
               />
             )}
             {tab === "validades" && (
@@ -2374,6 +2533,8 @@ export function Workspace() {
             )}
             {tab === "history" && (
               <HistoryPanel
+                canEmit={permissions.emitir}
+                onDetails={setDetailLabelId}
                 embedded
                 companyInTopbar={showCompanyPicker}
                 scope={overviewScope}
@@ -2478,7 +2639,7 @@ function Field({
 }
 
 const navItems = [
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "dashboard", label: "Hoje", icon: LayoutDashboard },
   { id: "carteira", label: "Carteira", icon: HeartPulse },
   { id: "clients", label: "Clientes", icon: Building2 },
   { id: "products", label: "Produtos", icon: PackagePlus },
@@ -2530,7 +2691,7 @@ function MobileTabBar({
   const allowed = new Set<AppTab>(tabs);
   const items = (
     [
-      { id: "dashboard", label: "Início", icon: LayoutDashboard },
+      { id: "dashboard", label: "Hoje", icon: LayoutDashboard },
       { id: "emit", label: "Emitir", icon: Printer },
       { id: "validades", label: "Validades", icon: CalendarClock },
       { id: "history", label: "Histórico", icon: History },
@@ -2693,9 +2854,11 @@ function TeamPanel({
   const empty = { client_id: onlyClient?.id ?? "", name: "", role_title: "", active: true };
   const [form, setForm] = useState(empty);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState("");
   const [msg, setMsg] = useState("");
   const reset = () => {
+    setCreating(false);
     setForm(empty);
     setEditingId(null);
     setMsg("");
@@ -2721,98 +2884,108 @@ function TeamPanel({
       <PageHeader
         title="Colaboradores"
         description="Cadastre os responsáveis que aparecerão nas etiquetas."
+        action={
+          !creating &&
+          !editingId && (
+            <Button onClick={() => setCreating(true)}>
+              <Users /> Novo colaborador
+            </Button>
+          )
+        }
       />
-      <form
-        className="mt-7 grid gap-4 rounded-2xl border bg-card p-5 sm:grid-cols-3 sm:items-end"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setMsg("");
-          const payload = {
-            client_id: form.client_id,
-            name: form.name.trim(),
-            role_title: form.role_title.trim() || null,
-            active: form.active,
-          };
-          const op = editingId
-            ? supabase
-                .from("collaborators")
-                .update(payload)
-                .eq("id", editingId)
-                .select("id")
-                .maybeSingle()
-            : supabase.from("collaborators").insert(payload).select("id").single();
-          const { data: saved, error } = await op;
-          if (error || !saved) {
-            setMsg("Não foi possível salvar.");
-            return;
-          }
-          await recordActivity(
-            editingId ? "colaborador_atualizado" : "colaborador_criado",
-            payload.client_id,
-            "collaborator",
-            saved.id,
-            payload.name,
-            editingId ? { ...collaborators.find((item) => item.id === editingId) } : {},
-            payload,
-          );
-          reset();
-          await refresh();
-        }}
-      >
-        <Field label="Cliente">
-          {onlyClient ? (
-            <FixedCompany name={onlyClient.name} />
-          ) : (
-            <SystemSelect
+      {(creating || editingId) && (
+        <form
+          className="mt-7 grid gap-4 rounded-2xl border bg-card p-5 sm:grid-cols-3 sm:items-end"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setMsg("");
+            const payload = {
+              client_id: form.client_id,
+              name: form.name.trim(),
+              role_title: form.role_title.trim() || null,
+              active: form.active,
+            };
+            const op = editingId
+              ? supabase
+                  .from("collaborators")
+                  .update(payload)
+                  .eq("id", editingId)
+                  .select("id")
+                  .maybeSingle()
+              : supabase.from("collaborators").insert(payload).select("id").single();
+            const { data: saved, error } = await op;
+            if (error || !saved) {
+              setMsg("Não foi possível salvar.");
+              return;
+            }
+            await recordActivity(
+              editingId ? "colaborador_atualizado" : "colaborador_criado",
+              payload.client_id,
+              "collaborator",
+              saved.id,
+              payload.name,
+              editingId ? { ...collaborators.find((item) => item.id === editingId) } : {},
+              payload,
+            );
+            reset();
+            await refresh();
+          }}
+        >
+          <Field label="Cliente">
+            {onlyClient ? (
+              <FixedCompany name={onlyClient.name} />
+            ) : (
+              <SystemSelect
+                required
+                value={form.client_id}
+                onChange={(e) => setForm((p) => ({ ...p, client_id: e.target.value }))}
+              >
+                <option value="">Selecione</option>
+                {activeClients.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </SystemSelect>
+            )}
+          </Field>
+          <Field label="Nome">
+            <input
               required
-              value={form.client_id}
-              onChange={(e) => setForm((p) => ({ ...p, client_id: e.target.value }))}
-            >
-              <option value="">Selecione</option>
-              {activeClients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </SystemSelect>
-          )}
-        </Field>
-        <Field label="Nome">
-          <input
-            required
-            minLength={2}
-            maxLength={120}
-            value={form.name}
-            onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-          />
-        </Field>
-        <Field label="Função">
-          <input
-            maxLength={80}
-            value={form.role_title}
-            onChange={(e) => setForm((p) => ({ ...p, role_title: e.target.value }))}
-            placeholder="Ex.: Cozinheira"
-          />
-        </Field>
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold sm:col-span-3">
-          <input
-            className="size-5 w-auto"
-            type="checkbox"
-            checked={form.active}
-            onChange={(e) => setForm((p) => ({ ...p, active: e.target.checked }))}
-          />{" "}
-          Colaborador ativo
-        </label>
-        <div className="flex gap-3 sm:col-span-3">
-          <Button type="submit">{editingId ? "Salvar alterações" : "Cadastrar"}</Button>
-          {editingId && (
+              minLength={2}
+              maxLength={120}
+              value={form.name}
+              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+            />
+          </Field>
+          <Field label="Função">
+            <input
+              maxLength={80}
+              value={form.role_title}
+              onChange={(e) => setForm((p) => ({ ...p, role_title: e.target.value }))}
+              placeholder="Ex.: Cozinheira"
+            />
+          </Field>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold sm:col-span-3">
+            <input
+              className="size-5 w-auto"
+              type="checkbox"
+              checked={form.active}
+              onChange={(e) => setForm((p) => ({ ...p, active: e.target.checked }))}
+            />{" "}
+            Colaborador ativo
+          </label>
+          <div className="flex gap-3 sm:col-span-3">
+            <Button type="submit">{editingId ? "Salvar alterações" : "Cadastrar"}</Button>
+
             <Button type="button" variant="ghost" onClick={reset}>
               <X /> Cancelar
             </Button>
-          )}
-        </div>
-        {msg && <p className="text-sm text-muted-foreground sm:col-span-3">{msg}</p>}
-      </form>
+          </div>
+          {msg && <p className="text-sm text-muted-foreground sm:col-span-3">{msg}</p>}
+        </form>
+      )}
+      {!creating && !editingId && msg && <p role="status">{msg}</p>}
       <div className="mt-6 relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <input
