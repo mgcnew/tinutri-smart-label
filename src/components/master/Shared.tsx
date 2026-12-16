@@ -1,4 +1,5 @@
-import { cloneElement, useId, type ReactElement, type ReactNode } from "react";
+import { SlidersHorizontal } from "lucide-react";
+import { cloneElement, useState, useId, type ReactElement, type ReactNode } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import {
   Dialog,
@@ -118,4 +119,51 @@ export function SaveButton({
 /** Mantido para as telas da Área Master; o título de página é o mesmo do app. */
 export function Heading(props: { title: string; description: string; action?: ReactNode }) {
   return <PageHeader {...props} />;
+}
+
+export function MasterFilters({
+  search,
+  filters,
+  reset,
+  children,
+}: {
+  search: ReactNode;
+  filters: string[];
+  reset: () => void;
+  children: ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  const count = filters.filter(Boolean).length;
+  return (
+    <div className="rounded-2xl border bg-card p-4">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-0 flex-[1_1_8rem]">{search}</div>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          aria-expanded={expanded}
+          aria-controls={id}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <SlidersHorizontal /> Filtros{" "}
+          {count > 0 && <span className="rounded-md bg-secondary px-2 text-primary">{count}</span>}
+        </Button>
+      </div>
+      <div id={id} hidden={!expanded}>
+        <div className="mt-4 grid items-end gap-3 border-t pt-4 sm:grid-cols-2 xl:grid-cols-4">
+          {children}
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11 justify-self-start"
+            onClick={reset}
+          >
+            Limpar filtros
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
 }

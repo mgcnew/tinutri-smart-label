@@ -389,7 +389,9 @@ export function ClientsPanel({
               {master ? "Empresas" : "Clientes"}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Gerencie empresas, contatos e condições de acesso.
+              {master
+                ? "Cadastro, acessos e responsáveis."
+                : "Gerencie empresas, contatos e condições de acesso."}
             </p>
           </div>
         )}
@@ -454,7 +456,13 @@ export function ClientsPanel({
           {error}
         </p>
       )}
-      <div className="grid gap-4">
+      <div
+        className={
+          master && filtered.length && !listing.loading && !listing.error
+            ? "master-records"
+            : "grid gap-4"
+        }
+      >
         {listing.loading || listing.error ? (
           <PageLoading error={listing.error} retry={listing.reload} />
         ) : !filtered.length ? (
@@ -468,44 +476,25 @@ export function ClientsPanel({
                 ? "Tente outro termo ou ajuste o filtro de situação."
                 : "Cadastre uma empresa para organizar sua operação."}
             </p>
-            <Button
-              variant="outline"
-              className="mt-5"
-              onClick={
-                hasFilters
-                  ? () => {
-                      setSearch("");
-                      setStatusFilter("all");
-                    }
-                  : startNew
-              }
-            >
-              {hasFilters ? "Limpar filtros" : "Cadastrar primeiro cliente"}
-            </Button>
+            {hasFilters && (
+              <Button
+                variant="outline"
+                className="mt-5"
+                onClick={() => {
+                  setSearch("");
+                  setStatusFilter("all");
+                }}
+              >
+                Limpar filtros
+              </Button>
+            )}
           </div>
         ) : (
-          filtered.map((client) => (
-            <article key={client.id} className="client-card rounded-2xl border bg-card p-5">
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary">
-                  <Building2 className="size-5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="break-words text-base font-semibold">{client.name}</h2>
-                    <span className={`client-status client-status-${statusOf(client)}`}>
-                      {STATUS_LABEL[statusOf(client)]}
-                    </span>
-                  </div>
-                  {client.legal_name && (
-                    <p className="mt-1 break-words text-xs text-muted-foreground">
-                      {client.legal_name}
-                    </p>
-                  )}
-                </div>
-                <span className="client-plan">{PLAN_LABEL[client.plan] ?? client.plan}</span>
-              </div>
-              <div className="client-metadata mt-5 grid gap-3 text-xs text-muted-foreground sm:grid-cols-2 xl:grid-cols-3">
+          filtered.map((client) => {
+            const metadata = (
+              <div
+                className={`client-metadata ${master ? "mt-2" : "mt-5"} grid gap-3 text-xs text-muted-foreground sm:grid-cols-2 xl:grid-cols-3`}
+              >
                 <p className="flex items-start gap-2">
                   <MapPin className="size-4 shrink-0" />
                   <span>
@@ -536,48 +525,87 @@ export function ClientsPanel({
                   </p>
                 )}
               </div>
-              {master && (
-                <p className="mt-4 text-xs text-muted-foreground">
-                  Nutricionista: {client.nutritionists?.join(", ") || "Sem responsável vinculado"}
-                </p>
-              )}
-              {!master && client.public_code && (
-                <ClientQrCard clientName={client.name} publicCode={client.public_code} />
-              )}
-              <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-                {onInspect && (
-                  <Button variant="outline" onClick={() => onInspect(client as Company)}>
-                    Ver ficha
-                  </Button>
-                )}
-                <Button
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={() => startEdit(client)}
-                  aria-label={`Editar ${client.name}`}
-                >
-                  <Pencil />
-                  {master ? "Editar cadastro" : "Editar cliente"}
-                </Button>
-                {!master && statusOf(client) !== "inativa" && (
-                  <Button
-                    variant="ghost"
-                    className="min-h-11 text-muted-foreground"
-                    disabled={Boolean(inactivatingId)}
-                    onClick={() => void inactivate(client)}
-                    aria-label={`Inativar ${client.name}`}
-                  >
-                    {inactivatingId === client.id ? (
-                      <LoaderCircle className="animate-spin" />
-                    ) : (
-                      <Power />
+            );
+            return (
+              <article key={client.id} className="client-card rounded-2xl border bg-card p-5">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary">
+                    <Building2 className="size-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="break-words text-base font-semibold">{client.name}</h2>
+                      <span className={`client-status client-status-${statusOf(client)}`}>
+                        {STATUS_LABEL[statusOf(client)]}
+                      </span>
+                    </div>
+                    {client.legal_name && (
+                      <p className="mt-1 break-words text-xs text-muted-foreground">
+                        {client.legal_name}
+                      </p>
                     )}
-                    {inactivatingId === client.id ? "Inativando…" : "Inativar"}
-                  </Button>
+                  </div>
+                  <span className="client-plan">{PLAN_LABEL[client.plan] ?? client.plan}</span>
+                </div>
+                {master ? (
+                  <details className="mt-2 text-xs">
+                    <summary className="cursor-pointer py-2 font-medium text-muted-foreground">
+                      Contato e identificação
+                    </summary>
+                    {metadata}
+                  </details>
+                ) : (
+                  metadata
                 )}
-              </div>
-            </article>
-          ))
+                {master && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Nutricionista: {client.nutritionists?.join(", ") || "Sem responsável vinculado"}
+                  </p>
+                )}
+                {!master && client.public_code && (
+                  <ClientQrCard clientName={client.name} publicCode={client.public_code} />
+                )}
+                <div
+                  className={
+                    master
+                      ? "flex flex-wrap items-center gap-2"
+                      : "mt-4 flex flex-wrap items-center justify-end gap-2 border-t pt-4"
+                  }
+                >
+                  {onInspect && (
+                    <Button variant="outline" onClick={() => onInspect(client as Company)}>
+                      Ver ficha
+                    </Button>
+                  )}
+                  <Button
+                    variant={master ? "ghost" : "outline"}
+                    className="min-h-11"
+                    onClick={() => startEdit(client)}
+                    aria-label={`Editar ${client.name}`}
+                  >
+                    <Pencil />
+                    {master ? "Editar cadastro" : "Editar cliente"}
+                  </Button>
+                  {!master && statusOf(client) !== "inativa" && (
+                    <Button
+                      variant="ghost"
+                      className="min-h-11 text-muted-foreground"
+                      disabled={Boolean(inactivatingId)}
+                      onClick={() => void inactivate(client)}
+                      aria-label={`Inativar ${client.name}`}
+                    >
+                      {inactivatingId === client.id ? (
+                        <LoaderCircle className="animate-spin" />
+                      ) : (
+                        <Power />
+                      )}
+                      {inactivatingId === client.id ? "Inativando…" : "Inativar"}
+                    </Button>
+                  )}
+                </div>
+              </article>
+            );
+          })
         )}
       </div>
       {!listing.error && (

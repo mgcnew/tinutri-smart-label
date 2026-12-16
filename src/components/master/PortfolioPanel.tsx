@@ -48,10 +48,7 @@ export function PortfolioPanel({
   const list = usePaginatedQuery(term, load, revision);
   return (
     <section className="clients-page space-y-6">
-      <Heading
-        title="Carteira profissional"
-        description="Distribua as empresas e acompanhe a carga de atendimento de cada nutricionista."
-      />
+      <Heading title="Carteira profissional" description="Empresas por nutricionista." />
       <div className="rounded-2xl border bg-card p-4">
         <Field label="Pesquisar nutricionista">
           <input
@@ -68,14 +65,17 @@ export function PortfolioPanel({
           Nenhuma nutricionista encontrada. Cadastre o perfil na área Usuários.
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="master-records">
           {list.rows.map((user) => (
-            <article key={user.user_id} className="rounded-2xl border bg-card p-5">
-              <h2 className="break-words font-semibold">{user.name}</h2>
-              <p className="mt-1 break-words text-xs text-muted-foreground">{user.email}</p>
-              <div className="mt-5 flex items-center justify-between gap-3">
+            <article key={user.user_id} className="master-list-row">
+              <div className="min-w-0 flex-1">
+                <h2 className="break-words font-semibold">{user.name}</h2>
+                <p className="mt-1 break-words text-xs text-muted-foreground">{user.email}</p>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-4 max-sm:w-full">
                 <p className="text-sm">
-                  <strong className="text-2xl">{user.client_count}</strong> empresas
+                  <strong className="text-lg tabular-nums">{user.client_count}</strong>{" "}
+                  {user.client_count === 1 ? "empresa" : "empresas"}
                 </p>
                 <Button variant="outline" onClick={() => setTarget(user)}>
                   Gerenciar carteira

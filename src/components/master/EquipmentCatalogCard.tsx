@@ -1,9 +1,10 @@
+import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { centsInput, money, parseCents } from "@/lib/billing";
 import type { EquipmentModel } from "@/lib/equipment";
 import { saveEquipmentModel, type EquipmentModelInput } from "@/lib/equipment-models";
-import { Feedback } from "./Shared";
+import { Feedback, Heading } from "./Shared";
 
 type Draft = { name: string; sale: string; loan: string; replacement: string; active: boolean };
 const EMPTY: Draft = { name: "", sale: "", loan: "", replacement: "", active: true };
@@ -71,124 +72,131 @@ export function EquipmentCatalogCard({
     }
   };
   return (
-    <section className="rounded-xl border bg-card p-4">
-      <h2 className="card-title">Impressoras</h2>
-      <p className="mt-1 text-xs text-muted-foreground">Comodato ou venda junto do plano</p>
-      {editing ? (
-        <form onSubmit={(e) => void save(e)} className="clients-toolbar mt-4 space-y-4">
-          <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm sm:col-span-2">
-              <span className="font-medium">Modelo</span>
-              <input
-                className="mt-1"
-                required
-                maxLength={120}
-                value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-              />
-            </label>
-            {(
-              [
-                ["sale", "Preço de venda (por unidade)"],
-                ["loan", "Adicional de comodato (por mês, por unidade)"],
-                ["replacement", "Valor de reposição (por unidade)"],
-              ] as const
-            ).map(([key, label]) => (
-              <label key={key} className="block text-sm">
-                <span className="font-medium">{label}</span>
+    <>
+      <Heading
+        title="Impressoras"
+        description="Catálogo de impressoras para comodato ou venda junto do plano."
+        action={
+          installed &&
+          !editing && (
+            <Button className="dashboard-primary" onClick={() => start("novo")}>
+              <Plus />
+              Nova impressora
+            </Button>
+          )
+        }
+      />
+      <section className="rounded-2xl border bg-card p-4">
+        {editing ? (
+          <form onSubmit={(e) => void save(e)} className="clients-toolbar space-y-4">
+            <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm sm:col-span-2">
+                <span className="font-medium">Modelo</span>
                 <input
                   className="mt-1"
-                  inputMode="decimal"
                   required
-                  placeholder="0,00"
-                  value={draft[key]}
-                  onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                  maxLength={120}
+                  value={draft.name}
+                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 />
               </label>
-            ))}
-            <label className="flex items-center gap-3 self-end text-sm">
-              <input
-                type="checkbox"
-                className="size-4"
-                checked={draft.active}
-                onChange={(e) => setDraft({ ...draft, active: e.target.checked })}
-              />
-              Disponível para novas assinaturas
-            </label>
-          </fieldset>
-          <p className="text-xs text-muted-foreground">
-            O valor de reposição é cobrado se um aparelho em comodato for danificado ou não for
-            devolvido. Mudanças valem para contratos gerados a partir de agora.
-          </p>
-          <Feedback error={error} />
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => setEditing(null)}
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? "Salvando…" : "Salvar impressora"}
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <>
-          {models.length ? (
-            <ul className="mt-4 divide-y">
-              {models.map((model) => (
-                <li
-                  key={model.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="font-medium">
-                      {model.name}
-                      {!model.active && (
-                        <span className="ml-2 text-xs font-normal text-muted-foreground">
-                          · desativada
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Venda {money(model.sale_cents)} · comodato {money(model.loan_monthly_cents)}
-                      /mês · reposição {money(model.replacement_cents)}
-                    </p>
-                  </div>
-                  {installed && (
-                    <Button variant="ghost" onClick={() => start(model)}>
-                      Editar
-                    </Button>
-                  )}
-                </li>
+              {(
+                [
+                  ["sale", "Preço de venda (por unidade)"],
+                  ["loan", "Adicional de comodato (por mês, por unidade)"],
+                  ["replacement", "Valor de reposição (por unidade)"],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key} className="block text-sm">
+                  <span className="font-medium">{label}</span>
+                  <input
+                    className="mt-1"
+                    inputMode="decimal"
+                    required
+                    placeholder="0,00"
+                    value={draft[key]}
+                    onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                  />
+                </label>
               ))}
-            </ul>
-          ) : (
-            installed && (
-              <p className="mt-4 text-sm text-muted-foreground">Nenhuma impressora cadastrada.</p>
-            )
-          )}
-          {notice && (
-            <p role="status" className="mt-4 text-sm">
-              {notice}
+              <label className="flex items-center gap-3 self-end text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={draft.active}
+                  onChange={(e) => setDraft({ ...draft, active: e.target.checked })}
+                />
+                Disponível para novas assinaturas
+              </label>
+            </fieldset>
+            <p className="text-xs text-muted-foreground">
+              O valor de reposição é cobrado se um aparelho em comodato for danificado ou não for
+              devolvido. Mudanças valem para contratos gerados a partir de agora.
             </p>
-          )}
-          <div className="mt-4 border-t pt-4">
-            {installed ? (
-              <Button variant="outline" onClick={() => start("novo")}>
-                Nova impressora
+            <Feedback error={error} />
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setEditing(null)}
+              >
+                Cancelar
               </Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Salvando…" : "Salvar impressora"}
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <>
+            {models.length ? (
+              <ul className="divide-y">
+                {models.map((model) => (
+                  <li
+                    key={model.id}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium">
+                        {model.name}
+                        {!model.active && (
+                          <span className="ml-2 text-xs font-normal text-muted-foreground">
+                            · desativada
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Venda {money(model.sale_cents)} · comodato {money(model.loan_monthly_cents)}
+                        /mês · reposição {money(model.replacement_cents)}
+                      </p>
+                    </div>
+                    {installed && (
+                      <Button variant="ghost" onClick={() => start(model)}>
+                        Editar
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
             ) : (
+              installed && (
+                <p className="text-sm text-muted-foreground">Nenhuma impressora cadastrada.</p>
+              )
+            )}
+            {notice && (
+              <p role="status" className="mt-4 text-sm">
+                {notice}
+              </p>
+            )}
+            {!installed && (
               <p className="text-xs text-muted-foreground">
                 Para cadastrar impressoras, aplique o SQL 35 (impressoras) neste ambiente.
               </p>
             )}
-          </div>
-        </>
-      )}
-    </section>
+          </>
+        )}
+      </section>
+    </>
   );
 }

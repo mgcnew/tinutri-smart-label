@@ -31,15 +31,11 @@ export function RecentActivities({
   );
   const list = usePaginatedQuery(`recent:${client}`, load, revision);
   return (
-    <section className="rounded-2xl border bg-card p-5">
-      <h2 className="card-title">Últimas ações de gestão</h2>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Abra uma ação para consultar os campos alterados e o registro de origem.
-      </p>
+    <div className="px-5 pb-4">
       {list.loading || list.error ? (
         <PageLoading error={list.error} retry={list.reload} />
       ) : (
-        <div className="mt-4 space-y-2">
+        <div className="divide-y border-t">
           {list.rows.map((row) => {
             const metadata =
               row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
@@ -49,7 +45,7 @@ export function RecentActivities({
             return (
               <button
                 key={row.id}
-                className="w-full rounded-xl border p-4 text-left text-sm transition-colors hover:bg-secondary/30"
+                className="w-full py-3 text-left text-sm transition-colors hover:bg-secondary/30"
                 onClick={() =>
                   onAction({
                     ...row,
@@ -76,6 +72,6 @@ export function RecentActivities({
           )}
         </div>
       )}
-    </section>
+    </div>
   );
 }

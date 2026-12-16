@@ -7,7 +7,7 @@ import { useDebouncedValue, usePaginatedQuery } from "@/hooks/use-paginated-quer
 import { PageLoading, PaginationControls } from "@/components/PaginationControls";
 import { EVENT_NAMES, type RecentAction } from "@/lib/dashboard";
 import { searchPattern } from "@/lib/list-query";
-import { Heading, Field } from "./Shared";
+import { MasterFilters, Heading, Field } from "./Shared";
 import { RemoteSelect } from "./RemoteSelect";
 import { Button } from "@/components/ui/button";
 export function ActivitiesPanel({
@@ -56,20 +56,28 @@ export function ActivitiesPanel({
   const list = usePaginatedQuery(JSON.stringify([client, term, entity, date]), load, revision);
   return (
     <section className="space-y-6">
-      <Heading
-        title="Atividades"
-        description="Consulte quem alterou cada registro e veja os detalhes da ação."
-      />
-      <div className="master-filter-grid rounded-2xl border bg-card p-4">
+      <Heading title="Atividades" description="Histórico de alterações por pessoa e empresa." />
+      <MasterFilters
+        search={
+          <Field label="Pesquisar pessoa">
+            <input
+              type="search"
+              value={actor}
+              onChange={(e) => setActor(e.target.value)}
+              placeholder="Nome de quem realizou a ação"
+            />
+          </Field>
+        }
+        filters={[client, entity, date]}
+        reset={() => {
+          setActor("");
+          setClient("");
+          setEntity("");
+          setDate("");
+        }}
+      >
         <RemoteSelect label="Empresa" value={client} onChange={setClient} />
-        <Field label="Pesquisar pessoa">
-          <input
-            type="search"
-            value={actor}
-            onChange={(e) => setActor(e.target.value)}
-            placeholder="Nome de quem realizou a ação"
-          />
-        </Field>
+
         <Field label="Registro">
           <SystemSelect value={entity} onChange={(e) => setEntity(e.target.value)}>
             <option value="">Todos</option>
@@ -83,13 +91,13 @@ export function ActivitiesPanel({
         <Field label="Data">
           <SystemDate value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
-      </div>
+      </MasterFilters>
       {list.loading || list.error ? (
         <PageLoading error={list.error} retry={list.reload} />
       ) : !list.rows.length ? (
         <div className="master-empty">Nenhuma atividade neste filtro.</div>
       ) : (
-        <div className="grid gap-3">
+        <div className="master-records">
           {list.rows.map((row) => {
             const metadata =
               row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)

@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/button";
 import { PageLoading } from "@/components/PaginationControls";
 import {
   EMPTY_PROFILE,
@@ -56,7 +55,7 @@ export function SettingsPanel() {
     })();
     return () => controller.abort();
   }, []);
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
     setError("");
@@ -68,6 +67,12 @@ export function SettingsPanel() {
       ] as const
     ).find(([key]) => !validEmail(profile[key]));
     if (wrong) {
+      const field = event.currentTarget.elements.namedItem(wrong[0]);
+      if (field instanceof HTMLInputElement) {
+        const group = field.closest("details");
+        if (group) group.open = true;
+        field.focus();
+      }
       setError(`${wrong[1]} inválido. Use um endereço completo, como nome@empresa.com.br.`);
       return;
     }
@@ -85,6 +90,7 @@ export function SettingsPanel() {
     list.map(([key, label, hint]) => (
       <Field key={key} label={label} hint={hint}>
         <input
+          name={key}
           type={key.endsWith("email") ? "email" : "text"}
           maxLength={key === "representative_email" ? 160 : 240}
           value={profile[key]}
@@ -96,25 +102,40 @@ export function SettingsPanel() {
     <section className="space-y-6">
       <Heading
         title="Configurações"
-        description="Dados da TiNutri usados automaticamente nos contratos e nos links de contratação."
+        description="Dados da TiNutri para contratos e links de contratação."
       />
       <div>
         {loading ? (
           <PageLoading error={null} retry={() => undefined} />
         ) : (
-          <form id="tinutri-profile" className="space-y-6" onSubmit={submit}>
-            <fieldset disabled={busy} className="space-y-6">
-              <section className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
-                <h2 className="text-sm font-semibold">Empresa</h2>
-                <div className="grid gap-4 sm:grid-cols-2">{fields(COMPANY)}</div>
-              </section>
-              <section className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
-                <h2 className="text-sm font-semibold">Quem assina pela TiNutri</h2>
-                <div className="grid gap-4 sm:grid-cols-2">{fields(SIGNER)}</div>
-              </section>
-              <section className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
-                <h2 className="text-sm font-semibold">Suporte e encerramento</h2>
-                <div className="grid gap-4 sm:grid-cols-2">
+          <form
+            id="tinutri-profile"
+            className="space-y-6"
+            onSubmit={submit}
+            onInvalidCapture={(e) => {
+              const group = (e.target as HTMLElement).closest("details");
+              if (group) group.open = true;
+            }}
+          >
+            <fieldset
+              disabled={busy}
+              className="master-settings divide-y rounded-2xl border bg-card px-5"
+            >
+              <details open>
+                <summary className="cursor-pointer py-5 text-sm font-semibold">Empresa</summary>
+                <div className="grid gap-4 pb-5 sm:grid-cols-2">{fields(COMPANY)}</div>
+              </details>
+              <details>
+                <summary className="cursor-pointer py-5 text-sm font-semibold">
+                  Quem assina pela TiNutri
+                </summary>
+                <div className="grid gap-4 pb-5 sm:grid-cols-2">{fields(SIGNER)}</div>
+              </details>
+              <details>
+                <summary className="cursor-pointer py-5 text-sm font-semibold">
+                  Suporte e encerramento
+                </summary>
+                <div className="grid gap-4 pb-5 sm:grid-cols-2">
                   {fields(SUPPORT)}
                   <Field
                     label="Prazo para pedir exportação (dias)"
@@ -134,7 +155,7 @@ export function SettingsPanel() {
                     />
                   </Field>
                 </div>
-              </section>
+              </details>
             </fieldset>
             <p className="text-xs text-muted-foreground">
               Contratos já gerados não mudam. No gerador, os campos continuam editáveis para casos

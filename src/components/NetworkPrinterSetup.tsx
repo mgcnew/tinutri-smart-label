@@ -179,7 +179,7 @@ export function NetworkPrinterSetup({
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
               <Button
-                size="sm"
+                className="workspace-create"
                 disabled={busy || !formValid}
                 onClick={() =>
                   void run(async () => {

@@ -372,7 +372,7 @@ export function ProductsPanel({
             />
             <Button ref={newButton} className="dashboard-primary h-11" onClick={startNew}>
               <Plus />
-              Cadastrar produto
+              Novo produto
             </Button>
           </>
         }

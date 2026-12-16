@@ -191,7 +191,7 @@ export function TeamAccessPanel({
             {canInviteManager && <option value="gerente">Gerente</option>}
           </SystemSelect>
         </label>
-        <Button type="submit" disabled={inviting} className="sm:min-w-36">
+        <Button type="submit" disabled={inviting} className="workspace-create">
           {inviting ? <LoaderCircle className="animate-spin" /> : <UserPlus />} Convidar
         </Button>
       </form>

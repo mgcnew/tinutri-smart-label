@@ -3,10 +3,14 @@ import { useCallback, useState } from "react";
 import {
   Building2,
   CalendarClock,
+  ChevronRight,
+  ChevronDown,
+  History,
+  FileText,
+  CircleCheck,
   ClipboardList,
   Users,
   AlertTriangle,
-  ArrowRight,
 } from "lucide-react";
 import { management, errorMessage, summaryArgs, type Summary } from "@/lib/management";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
@@ -66,31 +70,18 @@ export function OverviewPanel({
   );
   const query = usePaginatedQuery(`${days}:${client}`, load, revision);
   const summary = query.rows[0];
+
+  const [showHistory, setShowHistory] = useState(false);
   return (
-    <section className="space-y-6">
+    <section className="space-y-5">
       <Heading
         title="Visão geral"
-        description={
-          client
-            ? `Indicadores de ${clientName ?? "da empresa escolhida"}.`
-            : "Priorize o que precisa de atenção nas empresas e no acompanhamento profissional."
-        }
+        description={client ? (clientName ?? "Empresa selecionada") : "Todas as empresas"}
         action={
-          <div className="flex flex-wrap gap-2">
-            <SystemSelect
-              aria-label="Período dos indicadores"
-              className="!w-auto"
-              value={days}
-              onChange={(e) => setDays(Number(e.target.value))}
-            >
-              <option value={7}>Últimos 7 dias</option>
-              <option value={30}>Últimos 30 dias</option>
-              <option value={90}>Últimos 90 dias</option>
-            </SystemSelect>
-            <Button variant="outline" onClick={onReport}>
-              Relatório
-            </Button>
-          </div>
+          <Button variant="outline" onClick={onReport}>
+            <FileText />
+            Relatório
+          </Button>
         }
       />
       {query.loading || query.error ? (
@@ -98,46 +89,7 @@ export function OverviewPanel({
       ) : (
         summary && (
           <>
-            <section className="rounded-2xl border bg-card p-5">
-              <h2 className="card-title">Prioridades de validade</h2>
-              {summary.expired + summary.today + summary.three + summary.seven === 0 ? (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Nenhuma etiqueta confirmada vencida ou com vencimento nos próximos 7 dias.
-                </p>
-              ) : (
-                <>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Etiquetas ativas com impressão confirmada. Toque para abrir a lista
-                    correspondente.
-                  </p>
-                  <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-3">
-                    {[
-                      [summary.expired === 1 ? "Vencida" : "Vencidas", "expired", summary.expired],
-                      [summary.today === 1 ? "Vence hoje" : "Vencem hoje", "today", summary.today],
-                      ["Próximos 3 dias", "three", summary.three],
-                      ["De 4 a 7 dias", "seven", summary.seven],
-                    ]
-                      .filter(([, , total]) => Number(total) > 0)
-                      .map(([name, value, total]) => (
-                        <button
-                          key={String(value)}
-                          // Cor de estado só com contagem: zero volta para o neutro.
-                          className={`master-priority rounded-xl border p-4 text-left ${Number(total) > 0 ? (value === "expired" ? "is-red" : value === "today" ? "is-orange" : "") : ""}`}
-                          onClick={() => onExpiry(value as "expired")}
-                        >
-                          <CalendarClock className="size-4" />
-                          <strong className="mt-3 block text-3xl font-semibold tabular-nums">
-                            {Number(total).toLocaleString("pt-BR")}
-                          </strong>
-                          <span className="mt-1 block text-xs">{String(name)}</span>
-                        </button>
-                      ))}
-                  </div>
-                </>
-              )}
-            </section>
-            {/* Validade primeiro; as contagens da carteira vêm logo abaixo, numa faixa de apoio. */}
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 overflow-hidden rounded-2xl border bg-card lg:grid-cols-4">
               {[
                 {
                   label: summary.active === 1 ? "Empresa ativa" : "Empresas ativas",
@@ -166,66 +118,135 @@ export function OverviewPanel({
               ].map((item) => (
                 <button
                   key={item.label}
-                  className="master-metric flex min-h-16 items-center gap-3 rounded-2xl border bg-card px-4 py-3 text-left"
                   onClick={item.action}
+                  className="group flex flex-col items-start gap-2 border-border p-4 text-left transition-colors odd:border-r hover:bg-muted/60 focus-visible:-outline-offset-2 max-lg:nth-[-n+2]:border-b lg:border-r lg:p-5 lg:last:border-r-0"
                 >
-                  <item.icon className="size-5 shrink-0 text-primary" />
-                  <span className="min-w-0">
-                    <strong className="block text-2xl font-semibold leading-tight tabular-nums">
-                      {item.value.toLocaleString("pt-BR")}
-                    </strong>
-                    <span className="block text-xs text-muted-foreground">{item.label}</span>
+                  <span className="flex w-full items-center justify-between gap-1 text-xs font-medium text-muted-foreground sm:text-sm">
+                    {item.label}
+                    <item.icon className="size-4 shrink-0 max-sm:hidden" />
                   </span>
+                  <strong className="text-2xl font-semibold tracking-tight tabular-nums group-hover:text-primary">
+                    {item.value.toLocaleString("pt-BR")}
+                  </strong>
                 </button>
               ))}
             </div>
-            <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-2">
               <section className="rounded-2xl border bg-card p-5">
-                <h2 className="card-title">Movimento do período</h2>
+                <h2 className="card-title flex items-center gap-2">
+                  <CalendarClock className="size-4 text-primary" />
+                  Validade das etiquetas
+                </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Registros de emissão e baixas por descarte nos últimos {days} dias.
+                  Etiquetas ativas com impressão confirmada
                 </p>
-                <dl className="mt-5 grid grid-cols-2 gap-4">
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Etiquetas registradas</dt>
-                    <dd className="mt-2 text-2xl font-semibold">{summary.issued}</dd>
+                {summary.expired + summary.today + summary.three + summary.seven === 0 ? (
+                  <p className="flex items-center gap-3 py-8 text-sm text-muted-foreground">
+                    <CircleCheck className="size-5 shrink-0 text-primary" />
+                    Nenhuma etiqueta vencida ou a vencer nos próximos 7 dias.
+                  </p>
+                ) : (
+                  <div className="mt-4 divide-y">
+                    {(
+                      [
+                        ["expired", summary.expired === 1 ? "Vencida" : "Vencidas", "is-red"],
+                        ["today", summary.today === 1 ? "Vence hoje" : "Vencem hoje", "is-orange"],
+                        ["three", "Próximos 3 dias", ""],
+                        ["seven", "De 4 a 7 dias", ""],
+                      ] as const
+                    ).map(
+                      ([key, label, tone]) =>
+                        summary[key] > 0 && (
+                          <button
+                            key={key}
+                            onClick={() => onExpiry(key)}
+                            className="flex min-h-12 w-full items-center gap-2 text-left text-sm hover:text-primary"
+                          >
+                            {label}
+                            <strong
+                              className={
+                                "master-priority ml-auto min-w-8 rounded-md px-2 py-1 text-center font-semibold tabular-nums " +
+                                tone
+                              }
+                            >
+                              {summary[key].toLocaleString("pt-BR")}
+                            </strong>
+                            <ChevronRight className="size-4 text-muted-foreground" />
+                          </button>
+                        ),
+                    )}
                   </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Baixas por descarte</dt>
-                    <dd className="mt-2 text-2xl font-semibold">{summary.discarded}</dd>
-                  </div>
-                </dl>
-                <p className="mt-4 text-xs text-muted-foreground">
-                  Emissões podem incluir impressões aguardando confirmação; confira o estado no
-                  relatório.
-                </p>
+                )}
               </section>
               <section className="rounded-2xl border bg-card p-5">
-                <h2 className="card-title">Ações de gestão</h2>
-                <div className="mt-4 grid gap-2">
-                  <Button
-                    variant="ghost"
-                    className="h-auto min-h-11 justify-between whitespace-normal text-left"
-                    onClick={onUsers}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="card-title">Movimento</h2>
+                  <SystemSelect
+                    aria-label="Período dos indicadores"
+                    className="!w-auto"
+                    value={days}
+                    onChange={(e) => setDays(Number(e.target.value))}
                   >
-                    Revisar acessos e convites
-                    <ArrowRight />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    className="h-auto min-h-11 justify-between whitespace-normal text-left"
-                    onClick={() => onCompanies("suspensa")}
-                  >
-                    Empresas suspensas ({summary.suspended})
-                    <ArrowRight />
-                  </Button>
+                    <option value={7}>Últimos 7 dias</option>
+                    <option value={30}>Últimos 30 dias</option>
+                    <option value={90}>Últimos 90 dias</option>
+                  </SystemSelect>
                 </div>
+                <dl className="mt-4 divide-y text-sm">
+                  {(
+                    [
+                      ["Etiquetas registradas", summary.issued],
+                      ["Baixas por descarte", summary.discarded],
+                    ] as const
+                  ).map(([label, value]) => (
+                    <div key={label} className="flex min-h-12 items-center justify-between gap-3">
+                      <dt>{label}</dt>
+                      <dd className="text-lg font-semibold tabular-nums">
+                        {value.toLocaleString("pt-BR")}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+                  As emissões incluem impressões que ainda aguardam confirmação. Consulte o
+                  relatório para conferir o status.
+                </p>
               </section>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+              <button
+                className="flex min-h-11 items-center gap-2 hover:text-primary"
+                onClick={onUsers}
+              >
+                <Users className="size-4" />
+                Acessos e convites
+              </button>
+              <button
+                className="flex min-h-11 items-center gap-2 hover:text-primary"
+                onClick={() => onCompanies("suspensa")}
+              >
+                <Building2 className="size-4" />
+                Empresas suspensas ({summary.suspended})
+              </button>
             </div>
           </>
         )
       )}
-      <RecentActivities client={client} revision={revision} onAction={onAction} />
+      <div className="rounded-2xl border bg-card">
+        <button
+          type="button"
+          aria-expanded={showHistory}
+          onClick={() => setShowHistory((v) => !v)}
+          className="flex min-h-14 w-full items-center gap-3 px-5 text-left text-sm font-medium hover:text-primary"
+        >
+          <History className="size-4 text-muted-foreground" />
+          Últimas ações de gestão
+          <ChevronDown className={showHistory ? "ml-auto size-4 rotate-180" : "ml-auto size-4"} />
+        </button>
+        {showHistory && (
+          <RecentActivities client={client} revision={revision} onAction={onAction} />
+        )}
+      </div>
     </section>
   );
 }

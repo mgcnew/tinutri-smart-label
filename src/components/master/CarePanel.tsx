@@ -32,6 +32,7 @@ const EMPTY = {
   resolution: "",
 };
 export function CarePanel({
+  master = false,
   scope,
   revision = 0,
   initialClient = "",
@@ -39,6 +40,7 @@ export function CarePanel({
   initialFilter = "all",
   focusedId = null,
 }: {
+  master?: boolean;
   scope: string[] | null;
   revision?: number;
   initialClient?: string;
@@ -213,7 +215,11 @@ export function CarePanel({
         description="Organize orientações, ocorrências e visitas de cada empresa."
         action={
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setReport(true)}>
+            <Button
+              variant="outline"
+              className={master ? "min-h-11" : undefined}
+              onClick={() => setReport(true)}
+            >
               Relatório
             </Button>
             <Button
@@ -236,7 +242,13 @@ export function CarePanel({
         !!listing.meta?.open ||
         !!listing.meta?.closed ||
         !!listing.meta?.overdue) && (
-        <div className="grid grid-cols-3 gap-3">
+        <div
+          className={
+            master
+              ? "grid grid-cols-3 divide-x overflow-hidden rounded-2xl border bg-card"
+              : "grid grid-cols-3 gap-3"
+          }
+        >
           {[
             ["Em aberto", "abertas", listing.meta?.open, ClipboardList],
             ["Atrasadas", "atrasadas", listing.meta?.overdue, AlertTriangle],
@@ -246,11 +258,15 @@ export function CarePanel({
             return (
               <button
                 key={String(value)}
-                className="master-metric rounded-xl border bg-card p-4 text-left"
+                className={
+                  master
+                    ? "min-w-0 p-2 text-left hover:bg-muted aria-pressed:bg-secondary aria-pressed:text-primary sm:p-4"
+                    : "master-metric rounded-xl border bg-card p-4 text-left"
+                }
                 aria-pressed={filter === value}
                 onClick={() => setFilter(filter === value ? "all" : String(value))}
               >
-                <IconComponent className="size-4 text-primary" />
+                {!master && <IconComponent className="size-4 text-primary" />}
                 <span className="mt-1 block text-xs">{String(name)}</span>
                 <strong className="mt-1 block text-2xl">
                   {listing.loading || listing.error ? "—" : Number(total ?? 0)}
@@ -298,7 +314,7 @@ export function CarePanel({
             : "Nenhum acompanhamento registrado."}
         </div>
       ) : (
-        <div className="grid gap-3">
+        <div className={master ? "master-records" : "grid gap-3"}>
           {listing.rows.map((row) => (
             <article key={row.id} className="master-list-row">
               <div className="min-w-0 flex-1">
@@ -320,9 +336,16 @@ export function CarePanel({
                 </div>
                 <h2 className="mt-3 break-words font-semibold">{row.title}</h2>
                 <p className="mt-1 text-xs text-muted-foreground">{row.company?.name}</p>
-                <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">
-                  {row.description.slice(0, 220)}
-                </p>
+                {master && row.description.length > 110 ? (
+                  <details className="mt-2 text-sm text-muted-foreground">
+                    <summary className="cursor-pointer py-2">Ver descrição</summary>
+                    <p className="whitespace-pre-wrap">{row.description}</p>
+                  </details>
+                ) : (
+                  <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">
+                    {row.description.slice(0, 220)}
+                  </p>
+                )}
                 <p className="mt-3 flex flex-wrap gap-3 text-xs">
                   <span className="flex gap-1">
                     <CalendarClock className="size-3.5" />

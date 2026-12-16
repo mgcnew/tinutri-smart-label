@@ -795,6 +795,8 @@ input.company-fixed:focus-visible {
   font-size: var(--fs-xs);
 }
 .workspace-sidebar {
+  --sidebar-width: 240px;
+  width: var(--sidebar-width);
   align-self: stretch;
   border-right: 1px solid var(--border);
   background: var(--surface);
@@ -805,10 +807,35 @@ input.company-fixed:focus-visible {
   top: 64px;
   bottom: 0;
   left: 0;
-  width: 240px;
-  padding: 24px 16px 20px;
+  width: var(--sidebar-width);
+  padding: 12px 16px 20px;
   border-right: 1px solid var(--border);
   background: var(--surface);
+}
+.workspace-sidebar[data-compact="true"] {
+  --sidebar-width: 72px;
+}
+.workspace-sidebar[data-compact="true"] .workspace-sidebar-content {
+  padding-inline: 12px;
+}
+.workspace-sidebar[data-compact="true"] .workspace-nav-item {
+  justify-content: center;
+  padding-inline: 0;
+}
+.workspace-sidebar[data-compact="true"] .workspace-sidebar-actions .workspace-nav-item span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.workspace-sidebar[data-compact="true"] nav .workspace-nav-item span {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  padding-inline: 4px;
+  font-size: 10px;
+  line-height: 15px;
 }
 .workspace-sidebar-actions {
   flex-shrink: 0;
@@ -816,6 +843,9 @@ input.company-fixed:focus-visible {
 @media (min-width: 1024px) {
   body:has(.workspace-shell) .app-footer {
     margin-left: 240px;
+  }
+  body:has(.workspace-sidebar[data-compact="true"]) .app-footer {
+    margin-left: 72px;
   }
 }
 .workspace-nav-item {
@@ -2177,8 +2207,44 @@ label {
 .care-page {
   color: var(--ink);
 }
+/* O Radix monta os diálogos fora do contêiner do app. */
+.workspace-shell,
+body:has(.workspace-shell) [role="dialog"] {
+  --radius: 8px;
+  --workspace-panel-radius: 12px;
+}
+.workspace-shell :is(.dashboard-heading .dashboard-primary, .workspace-create) {
+  width: 172px;
+  max-width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.workspace-shell :is(.dashboard-heading .dashboard-primary, .workspace-create) svg {
+  width: 16px;
+  height: 16px;
+}
+.master-workspace .dashboard-heading {
+  align-items: center;
+  gap: 12px;
+}
+.master-workspace .dashboard-heading > div:first-child::before {
+  display: none;
+}
+.master-workspace .dashboard-heading h1 {
+  margin-top: 0;
+  font-size: clamp(23px, 2.2vw, 28px);
+}
+.master-workspace .dashboard-heading p {
+  margin-top: 4px;
+}
 .master-workspace .workspace-main {
-  max-width: 1680px;
+  margin-inline: auto;
+  max-width: 1360px;
 }
 .master-workspace input:not([type="checkbox"]):not([type="radio"]),
 .master-workspace :is(select, .system-select-trigger),
@@ -2200,11 +2266,50 @@ label {
   border-radius: 10px;
   font-size: 14px;
 }
-.master-filter-grid {
-  display: grid;
-  align-items: end;
-  gap: 16px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.master-records {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.master-records > article {
+  border: 0;
+  padding: 16px 20px;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.master-records > article + article {
+  border-top: 1px solid var(--line);
+}
+.master-records > article h2 {
+  font-size: 15px;
+}
+.master-workspace summary::marker {
+  color: var(--ink-soft);
+}
+.master-settings summary:hover,
+.master-records summary:hover {
+  color: var(--brand-green);
+}
+@media (min-width: 860px) {
+  .master-records > .client-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 16px;
+  }
+  .master-records > .client-card > :last-child {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    align-self: center;
+  }
+}
+@media (max-width: 859px) {
+  .master-records > .client-card > :last-child {
+    margin-top: 12px;
+  }
+  .master-records > article {
+    padding: 16px;
+  }
 }
 .master-list-row {
   display: flex;
@@ -2259,15 +2364,7 @@ label {
   color: var(--ink-soft);
   font-size: 14px;
 }
-@media (min-width: 1280px) {
-  .master-filter-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
 @media (max-width: 639px) {
-  .master-filter-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .master-workspace input,
   .master-workspace :is(select, .system-select-trigger),
   .care-page input,
@@ -2299,6 +2396,23 @@ label {
 }
 .master-workspace .workspace-main .grid > section {
   min-width: 0;
+}
+
+:is(.workspace-shell, :where(body:has(.workspace-shell)) [role="dialog"])
+  :is(.rounded-2xl, .rounded-3xl, .master-records, .master-empty, .master-list-row, .validity-metric),
+body:has(.workspace-shell) [role="dialog"]:is(.rounded-2xl, .client-dialog) {
+  border-radius: var(--workspace-panel-radius);
+}
+.workspace-shell .master-records > article {
+  border-radius: 0;
+}
+:is(.workspace-shell, :where(body:has(.workspace-shell)) [role="dialog"])
+  :is(.rounded-xl, .workspace-nav-item, .clients-filter) {
+  border-radius: 8px;
+}
+:is(.workspace-shell .workspace-main, body:has(.workspace-shell) [role="dialog"])
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea, .system-select-trigger) {
+  border-radius: 6px;
 }
 
 /* Shared dropdown surface, including menus rendered outside modal containers. */

@@ -151,7 +151,7 @@ export function SubscriptionsPanel({
               Nenhuma empresa encontrada para esses filtros.
             </p>
           ) : (
-            <div className="space-y-3">
+            <div className="master-records">
               {listing.rows.map((company) => {
                 const plan = billingPlan(
                   company.plan,
@@ -199,7 +199,7 @@ export function SubscriptionsPanel({
                         </div>
                       ))}
                     </dl>
-                    <div className="mt-5 flex flex-wrap gap-2 border-t pt-4">
+                    <div className="mt-4 flex flex-wrap gap-2">
                       <Button
                         variant="outline"
                         onClick={() => {

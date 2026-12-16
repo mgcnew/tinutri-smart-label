@@ -38,7 +38,7 @@ import type { RecentAction } from "@/lib/dashboard";
 import logo from "@/assets/tinutri-mark.webp";
 import { UserAvatar } from "@/components/UserAvatar";
 import { CompanyPicker } from "@/components/CompanyPicker";
-import { SidebarNav, type SidebarEntry } from "@/components/SidebarNav";
+import { DesktopSidebar, SidebarNav, type SidebarEntry } from "@/components/SidebarNav";
 import { loadCompanyFocus, saveCompanyFocus } from "@/lib/company-focus";
 export const Route = createFileRoute("/admin")({
   validateSearch: masterSearch,
@@ -283,32 +283,35 @@ function AdminMaster() {
       aria-label="Seções da Área Master"
       className="min-h-0 flex-1 space-y-2 thin-scroll overflow-y-auto"
     >
-      <SidebarNav entries={entries} inSheet={inSheet} />
+      <SidebarNav entries={entries.slice(0, 4)} inSheet={inSheet} />
+      <div className="mx-3 border-t" />
+      <SidebarNav entries={entries.slice(4)} inSheet={inSheet} />
     </nav>
   );
   const actions = (
     <div className="workspace-sidebar-actions mt-5 space-y-2 border-t pt-4">
       {/* O mural mora no app, onde o Master também publica para clientes e nutricionistas. */}
       <Button asChild variant="ghost" className="workspace-nav-item h-11 w-full justify-start">
-        <a href="/?painel=mural">
+        <a href="/?painel=mural" title="Mural">
           <Megaphone />
-          Mural
+          <span>Mural</span>
         </a>
       </Button>
       <Button asChild variant="ghost" className="workspace-nav-item h-11 w-full justify-start">
-        <Link to="/">
+        <Link to="/" title="Voltar ao app">
           <ArrowLeft />
-          Voltar ao app
+          <span>Voltar ao app</span>
         </Link>
       </Button>
       <Button
         variant="ghost"
         disabled={logoutBusy}
         className="workspace-nav-item h-11 w-full justify-start"
+        title="Sair"
         onClick={() => void exit()}
       >
         <LogOut />
-        {logoutBusy ? "Saindo…" : "Sair"}
+        <span>{logoutBusy ? "Saindo…" : "Sair"}</span>
       </Button>
     </div>
   );
@@ -393,12 +396,10 @@ function AdminMaster() {
         </div>
       </header>
       <div className="workspace-layout flex">
-        <aside className="workspace-sidebar hidden w-60 shrink-0 lg:block">
-          <div className="workspace-sidebar-content flex flex-col">
-            {menu(false)}
-            {actions}
-          </div>
-        </aside>
+        <DesktopSidebar>
+          {menu(false)}
+          {actions}
+        </DesktopSidebar>
         <main className="workspace-main min-w-0 flex-1">
           {warning && (
             <p role="alert" className="clients-error mb-5">
@@ -431,13 +432,14 @@ function AdminMaster() {
           )}{" "}
           {tab === "empresas" && (
             <section className="space-y-6">
-              <Heading
-                title={COMPANY_VIEWS.find(([id]) => id === companyView)?.[1] ?? "Empresas"}
-                description={COMPANY_VIEWS.find(([id]) => id === companyView)?.[2] ?? ""}
-              />
+              {companyView !== "cadastro" && companyView !== "impressoras" && (
+                <Heading
+                  title={COMPANY_VIEWS.find(([id]) => id === companyView)?.[1] ?? "Empresas"}
+                  description={COMPANY_VIEWS.find(([id]) => id === companyView)?.[2] ?? ""}
+                />
+              )}
               {companyView === "cadastro" ? (
                 <ClientsPanel
-                  embedded
                   master
                   initialFilter={companyFilter}
                   scope={null}
@@ -538,6 +540,7 @@ function AdminMaster() {
           )}{" "}
           {tab === "acompanhamento" && (
             <CarePanel
+              master
               initialClient={context}
               onClientChange={setContext}
               initialFilter={careFilter}

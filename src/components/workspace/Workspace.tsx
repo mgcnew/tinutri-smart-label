@@ -1,6 +1,6 @@
 import { companyQueue, afterPrinted } from "@/lib/emission-queue";
 import { LabelWorkspaceNav } from "@/components/LabelWorkspaceNav";
-import { SidebarNav, type SidebarEntry } from "@/components/SidebarNav";
+import { DesktopSidebar, SidebarNav, type SidebarEntry } from "@/components/SidebarNav";
 import { SETTINGS_TABS, isSettingsTab } from "@/lib/settings-tabs";
 import { PageHeader } from "@/components/PageHeader";
 import { SystemDate } from "@/components/ui/system-date";
@@ -24,6 +24,7 @@ import {
   Megaphone,
   Menu,
   PackagePlus,
+  Plus,
   Pencil,
   Printer,
   Search,
@@ -1743,17 +1744,15 @@ export function Workspace() {
         </div>
       </header>
       <div className="workspace-layout flex">
-        <aside className="workspace-sidebar hidden w-60 shrink-0 lg:block">
-          <div className="workspace-sidebar-content flex flex-col">
-            <nav
-              aria-label="Menu principal"
-              className="thin-scroll min-h-0 flex-1 space-y-2 thin-scroll overflow-y-auto"
-            >
-              <SidebarNav entries={navEntries} />
-            </nav>
-            <WorkspaceActions role={role} />
-          </div>
-        </aside>
+        <DesktopSidebar>
+          <nav
+            aria-label="Menu principal"
+            className="thin-scroll min-h-0 flex-1 space-y-2 thin-scroll overflow-y-auto"
+          >
+            <SidebarNav entries={navEntries} />
+          </nav>
+          <WorkspaceActions role={role} />
+        </DesktopSidebar>
         <main className="workspace-main min-w-0 flex-1">
           {tab !== "dashboard" && tab !== "validades" && (
             // Na emissão pelo celular o selo de Validades já avisa; a tela fica só com a ação verde.
@@ -2774,9 +2773,9 @@ function WorkspaceActions({
   };
   const master = (
     <Button asChild variant="ghost" className="workspace-nav-item h-11 w-full justify-start">
-      <Link to="/admin">
+      <Link to="/admin" title="Área Master">
         <Building2 />
-        Área Master
+        <span>Área Master</span>
       </Link>
     </Button>
   );
@@ -2788,10 +2787,11 @@ function WorkspaceActions({
         variant="ghost"
         className="workspace-nav-item h-11 w-full justify-start"
         disabled={pending}
+        title="Sair"
         onClick={signOut}
       >
         <LogOut />
-        {pending ? "Saindo…" : "Sair"}
+        <span>{pending ? "Saindo…" : "Sair"}</span>
       </Button>
       {error && (
         <p role="alert" className="px-3 pt-2 text-xs text-destructive">
@@ -2887,8 +2887,8 @@ function TeamPanel({
         action={
           !creating &&
           !editingId && (
-            <Button onClick={() => setCreating(true)}>
-              <Users /> Novo colaborador
+            <Button className="dashboard-primary" onClick={() => setCreating(true)}>
+              <Plus /> Novo colaborador
             </Button>
           )
         }

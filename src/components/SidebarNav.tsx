@@ -1,7 +1,61 @@
-import { useId, useState, type ReactNode } from "react";
-import { ChevronDown, type LucideIcon } from "lucide-react";
+import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
+import { ChevronDown, PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+const CompactSidebar = createContext(false);
+const preference = "tinutri:sidebar-collapsed";
+
+export function DesktopSidebar({ children }: { children: ReactNode }) {
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    try {
+      setCompact(localStorage.getItem(preference) === "true");
+    } catch {
+      /* O menu também funciona sem armazenamento local. */
+    }
+  }, []);
+  const label = compact ? "Expandir menu lateral" : "Recolher menu lateral";
+  return (
+    <aside className="workspace-sidebar hidden shrink-0 lg:block" data-compact={compact}>
+      <div className="workspace-sidebar-content flex flex-col">
+        <Button
+          variant="ghost"
+          aria-expanded={!compact}
+          title={label}
+          aria-label={label}
+          className="workspace-nav-item mb-3 h-10 w-full shrink-0 justify-start"
+          onClick={() => {
+            setCompact(!compact);
+            try {
+              localStorage.setItem(preference, String(!compact));
+            } catch {
+              /* Mantém a escolha nesta página. */
+            }
+          }}
+        >
+          {compact ? (
+            <PanelLeftOpen />
+          ) : (
+            <>
+              <PanelLeftClose />
+              Recolher menu
+            </>
+          )}
+        </Button>
+        <CompactSidebar.Provider value={compact}>{children}</CompactSidebar.Provider>
+      </div>
+    </aside>
+  );
+}
 
 type Badge = { count: number; label: string };
 export type SidebarChild = {
@@ -42,6 +96,7 @@ export function SidebarNav({
   entries: SidebarEntry[];
   inSheet?: boolean;
 }) {
+  const compact = useContext(CompactSidebar);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const base = useId();
   const wrap = (node: ReactNode, key: string) =>
@@ -59,6 +114,52 @@ export function SidebarNav({
         const childSelected = children.some((child) => child.selected);
         const expanded = children.length > 0 && (inSheet || (open[entry.id] ?? entry.selected));
         const listId = `${base}-${entry.id}`;
+        if (compact) {
+          const icon = (
+            <Button
+              variant="ghost"
+              className="workspace-nav-item h-11 w-full"
+              title={entry.label}
+              aria-label={entry.label}
+              aria-current={entry.selected ? "page" : undefined}
+              onClick={children.length ? undefined : entry.onSelect}
+            >
+              <entry.icon />
+              <Count badge={entry.badge} />
+            </Button>
+          );
+          return (
+            <div key={entry.id}>
+              {children.length ? (
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger asChild>{icon}</DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    side="right"
+                    align="start"
+                    sideOffset={10}
+                    collisionPadding={8}
+                    className="w-56 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto"
+                  >
+                    <DropdownMenuLabel>{entry.label}</DropdownMenuLabel>
+                    {children.map((child) => (
+                      <DropdownMenuItem
+                        key={child.id}
+                        onSelect={child.onSelect}
+                        aria-current={child.selected ? "page" : undefined}
+                        className="min-h-10 cursor-pointer aria-[current=page]:bg-secondary aria-[current=page]:text-primary"
+                      >
+                        {child.label}
+                        <Count badge={child.badge} />
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                icon
+              )}
+            </div>
+          );
+        }
         const item = (
           <Button
             key={entry.id}

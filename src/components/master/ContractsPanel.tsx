@@ -1,3 +1,9 @@
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import { ContractOfferModal } from "./ContractOfferModal";
 import { ContractEditor } from "./ContractEditor";
 import { useCallback, useEffect, useState } from "react";
@@ -17,7 +23,7 @@ import {
   CONTRACT_STATUS,
   type ServiceContract,
 } from "@/lib/contracts";
-import { Heading, Field, Feedback } from "./Shared";
+import { MasterFilters, Heading, Field, Feedback } from "./Shared";
 import { RemoteSelect } from "./RemoteSelect";
 import { offerStage, STAGE_NAMES, type Offer } from "@/lib/contracting/domain";
 import { PaymentNotifications } from "./PaymentNotifications";
@@ -114,7 +120,7 @@ export function ContractsPanel({
     <section className="space-y-6">
       <Heading
         title="Contratos"
-        description="Prepare o documento, compartilhe a contratação por link e acompanhe a formalização."
+        description="Minutas, assinaturas e ativação."
         action={
           <Button className="dashboard-primary" onClick={() => setEditing(null)}>
             <Plus />
@@ -122,15 +128,25 @@ export function ContractsPanel({
           </Button>
         }
       />
-      <div className="clients-toolbar grid items-end gap-4 rounded-2xl border bg-card p-4 md:grid-cols-3">
+      <MasterFilters
+        search={
+          <Field label="Título">
+            <input
+              placeholder="Buscar minuta"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </Field>
+        }
+        filters={[client, status]}
+        reset={() => {
+          setSearch("");
+          setClient("");
+          setStatus("");
+        }}
+      >
         <RemoteSelect label="Empresa" value={client} onChange={setClient} />
-        <Field label="Título">
-          <input
-            placeholder="Buscar minuta"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </Field>
+
         <Field label="Situação da minuta">
           <SystemSelect value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">Todas as situações</option>
@@ -141,20 +157,7 @@ export function ContractsPanel({
             ))}
           </SystemSelect>
         </Field>
-        {(client || search || status) && (
-          <Button
-            variant="ghost"
-            className="justify-self-start"
-            onClick={() => {
-              setClient("");
-              setSearch("");
-              setStatus("");
-            }}
-          >
-            Limpar filtros
-          </Button>
-        )}
-      </div>
+      </MasterFilters>
       <Feedback notice={notice} />
       {listing.loading || listing.error ? (
         <PageLoading error={listing.error} retry={listing.reload} />
@@ -168,12 +171,20 @@ export function ContractsPanel({
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="master-records">
           {listing.rows.map((row) => (
             <article key={row.id} className="rounded-2xl border bg-card p-5">
               <div className="flex flex-wrap justify-between gap-3">
                 <h2 className="break-words font-semibold">{row.title}</h2>
-                <span className="client-plan">
+                <span
+                  className={
+                    row.stageError || row.stage === "expired" || row.stage === "revoked"
+                      ? "master-tag is-orange"
+                      : row.stage === "active"
+                        ? "master-tag is-green"
+                        : "master-tag"
+                  }
+                >
                   {row.stageError
                     ? "Link indisponível"
                     : row.stage
@@ -191,7 +202,7 @@ export function ContractsPanel({
                 Criada em {displayDate(row.created_at)} · Atualizada em{" "}
                 {displayDate(row.updated_at)}
               </p>
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Button variant="outline" onClick={() => setOffering(row)}>
                   {row.stage
                     ? {
@@ -204,25 +215,31 @@ export function ContractsPanel({
                       }[row.stage]
                     : "Contratação por link"}
                 </Button>
-                <Button variant="outline" onClick={() => setEditing(row)}>
-                  Abrir e revisar
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    if (!printContract(row))
-                      setNotice(
-                        "Permita a abertura da janela de impressão no navegador e tente novamente.",
-                      );
-                  }}
-                >
-                  <Printer />
-                  Imprimir / PDF
-                </Button>
-                <Button variant="ghost" onClick={() => downloadContract(row)}>
-                  <Download />
-                  Baixar minuta
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost">Mais ações</Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setEditing(row)}>
+                      Abrir e revisar
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        if (!printContract(row))
+                          setNotice(
+                            "Permita a abertura da janela de impressão no navegador e tente novamente.",
+                          );
+                      }}
+                    >
+                      <Printer />
+                      Imprimir / PDF
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => downloadContract(row)}>
+                      <Download />
+                      Baixar minuta
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             </article>
           ))}

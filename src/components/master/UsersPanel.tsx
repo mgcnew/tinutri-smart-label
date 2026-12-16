@@ -1,7 +1,7 @@
 import { SystemSelect } from "@/components/ui/system-select";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { format } from "date-fns";
-import { UserPlus, ShieldCheck } from "lucide-react";
+import { Plus, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PaginationControls, PageLoading } from "@/components/PaginationControls";
 import { useDebouncedValue, usePaginatedQuery } from "@/hooks/use-paginated-query";
@@ -14,7 +14,7 @@ import {
   type MasterUser,
 } from "@/lib/management";
 import { searchPattern } from "@/lib/list-query";
-import { Heading, MasterModal, Field, Feedback, SaveButton } from "./Shared";
+import { MasterFilters, Heading, MasterModal, Field, Feedback, SaveButton } from "./Shared";
 import { RemoteSelect } from "./RemoteSelect";
 const EMPTY = { name: "", email: "", role: "operator", client_id: "", password: "" };
 const PERMISSIONS: Record<string, string> = {
@@ -205,7 +205,7 @@ export function UsersPanel({
     <section className="clients-page space-y-6">
       <Heading
         title="Usuários"
-        description="Organize os acessos e acompanhe convites e perfis de permissão."
+        description="Perfis de acesso e convites."
         action={
           <Button
             className="dashboard-primary"
@@ -216,20 +216,29 @@ export function UsersPanel({
               setOpen(true);
             }}
           >
-            <UserPlus />
+            <Plus />
             Novo usuário
           </Button>
         }
       />
-      <div className="master-filter-grid rounded-2xl border bg-card p-4">
-        <Field label="Pesquisar usuários">
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Nome ou e-mail"
-          />
-        </Field>
+      <MasterFilters
+        search={
+          <Field label="Pesquisar usuários">
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Nome ou e-mail"
+            />
+          </Field>
+        }
+        filters={[role, client]}
+        reset={() => {
+          setSearch("");
+          setRole("");
+          setClient("");
+        }}
+      >
         <Field label="Perfil">
           <SystemSelect value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="">Todos</option>
@@ -243,21 +252,21 @@ export function UsersPanel({
           </SystemSelect>
         </Field>
         <RemoteSelect label="Empresa" value={client} onChange={setClient} />
-      </div>
+      </MasterFilters>
       <Feedback error={!open && !recovery ? error : undefined} notice={notice} />
       {list.loading || list.error ? (
         <PageLoading error={list.error} retry={list.reload} />
       ) : !list.rows.length ? (
         <div className="master-empty">Nenhum usuário neste filtro.</div>
       ) : (
-        <div className="grid gap-3">
+        <div className="master-records">
           {list.rows.map((user) => (
             <article key={user.user_id} className="master-list-row">
               <div className="min-w-0 flex-1">
                 <h2 className="break-words font-semibold">{user.name}</h2>
                 <p className="mt-1 break-words text-xs text-muted-foreground">{user.email}</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <span className="master-tag">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium">
                     {ROLE_NAMES[user.role ?? ""] ?? "Sem perfil atribuído"}
                   </span>
                   <span
